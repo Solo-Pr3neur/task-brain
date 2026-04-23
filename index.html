@@ -676,5 +676,17 @@
   load();
   render();
 </script>
+<script type="module">
+  import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js/+esm'
+
+  const supabase = createClient(
+    'https://REDACTED.supabase.co',
+    'REDACTED_SUPABASE_KEY'
+  )
+
+  // Test: fetch all tasks
+  const { data, error } = await supabase.from('tasks').select()
+  console.log(data, error)
+</script>
 </body>
 </html>
