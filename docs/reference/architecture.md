@@ -1,0 +1,18 @@
+---
+type: reference
+title: Architecture (draft)
+updated: 2026-12-09
+---
+
+# Architecture (draft)
+
+Stated from the README and the code layout; the user should review it.
+
+- Static web app: vanilla HTML/CSS/JS in `index.html`, `js/`, `styles.css`. No build step, no dependencies.
+- Hosting: GitHub Pages for the published site; Vercel previews for `staging`.
+- Data: `data.json` lives in a private repo (`task-brain-data`, staging: `task-brain-data-staging`), read and written through the GitHub API with a fine-grained PAT kept in the browser. The data repo is chosen from the address. Records carry `updatedAt`; deletions leave tombstones; sync merges record by record.
+- Schema: `schema/plan.schema.json` is the source of truth for imported weekly plans. Import accepts `.json`, `.csv`, `.xlsx`.
+- Scripts (`scripts/`): `extract_week.mjs` (transcript to week JSON and prebrief), `eval_extract.mjs`, `agent_runner.mjs` (assistant runner on a desktop, installed by `scripts/agent-runner/install.sh`). Backend pieces are in `supabase/`.
+- CI: `.github/workflows/extract-week.yml` runs the extraction in the cloud (owner only).
+- Constraints from the v2 brief ([work doc](../work/2026-10-03-v2-agent-brief.md)): no secrets or API keys in client JS; personal data only in a private repo; no new dependencies without asking the owner; every data-shape change ships with a migration (bump `version`).
+- CSV input format: [week-plan-csv.md](week-plan-csv.md).

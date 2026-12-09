@@ -1,3 +1,9 @@
+---
+type: work
+title: v2 agent brief (task list)
+updated: 2026-10-03
+expires: 2026-11-02
+---
 # task-brain — v2 agent brief
 
 Work through tasks **in order**. One task = one branch + one PR. Do not start task N+1 until task N is merged.
