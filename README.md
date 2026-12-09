@@ -25,7 +25,7 @@ Your data lives in a **private GitHub repo you create**. The app reads and write
 - Supabase auth instead of a PAT.
 - Inbox/email, Drive/Coda/Notion, search, classifiers, multi-user auth, Projects: KPI / OKR / budget.
 
-Do not build these during the beta month unless the owner asks. Code tasks and constraints: `V2.md`.
+Do not build these during the beta month unless the owner asks. Code tasks and constraints: [docs/work/2026-10-03-v2-agent-brief.md](docs/work/2026-10-03-v2-agent-brief.md).
 
 ## For a person
 

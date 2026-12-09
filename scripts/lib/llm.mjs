@@ -5,7 +5,7 @@
  *   LLM_PROVIDER=ollama               OLLAMA_HOST (default http://127.0.0.1:11434), LLM_MODEL (default qwen2.5:7b)
  *
  * Output is always re-checked with validate(); on failure the errors are sent back once for a repair.
- * Plain fetch keeps the repo free of dependencies (V2.md constraint 3).
+ * Plain fetch keeps the repo free of dependencies (docs/reference/architecture.md, Constraints).
  */
 import { validate, schemaForModel, stripNulls } from './validate.mjs';
 
