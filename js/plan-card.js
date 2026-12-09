@@ -1,9 +1,9 @@
 /** Plan card markup for one task, and committing its Day / When choice. */
-import { state, esc, formatYmd } from './state.js';
+import { state, esc, formatYmd, dayLabel } from './state.js';
 import { domainLabel, normalizeDomainId, domainDotHTML } from './domains.js';
 import { ensureProjectsMigrated, projectsInDomain } from './projects.js';
 import { ensureGroups, listGroups } from './groups.js';
-import { DAY_INTERVALS, intervalForTask, placeInInterval, upcomingWorkDates, weekdayNameFromYmd } from './blocks.js';
+import { DAY_INTERVALS, intervalForTask, placeInInterval, upcomingWorkDates } from './blocks.js';
 import { parentTaskLabel, planPatch } from './plan.js';
 import { act, actOn } from './actions.js';
 import { comboHTML } from './plan-combo.js';
@@ -18,6 +18,8 @@ const lengthOptions = d => {
   return n > 0 && !LENGTHS.includes(n) ? [...LENGTHS, n].sort((a, b) => a - b) : LENGTHS;
 };
 
+const AI_BRIEF_HINT = esc('What to do, what to hand back (a draft, a list, a file), and anything it needs: links, names, pasted text. It cannot ask you questions.');
+
 const cap = w => (w ? w[0].toUpperCase() + w.slice(1) : '');
 
 function scheduleFieldsHTML(t) {
@@ -30,7 +32,7 @@ function scheduleFieldsHTML(t) {
   const cls = `plan-field ${decidedFields(t).schedule ? 'is-set' : ''}`;
   return `<label class="${cls}"><span class="plan-label">Day</span>
       <select id="plan-ymd" ${actOn('change', 'planScheduleChanged', 'day')}>
-        ${dates.map(d => `<option value="${d}" ${d === shownDay ? 'selected' : ''}>${cap(weekdayNameFromYmd(d))} ${d.slice(5)}</option>`).join('') || '<option value="">No open work day</option>'}
+        ${dates.map(d => `<option value="${d}" ${d === shownDay ? 'selected' : ''}>${dayLabel(d)}</option>`).join('') || '<option value="">No open work day</option>'}
       </select>
     </label>
     <label class="${cls}"><span class="plan-label">When</span>
@@ -69,8 +71,8 @@ function whoHTML(t) {
         ${WORKERS.map(w => `<button type="button" class="btn ${t.agentWorker === w.id ? 'primary' : ''}" title="${esc(w.hint)}"
           ${act('planPatch', {agentWorker:w.id})}>${esc(w.label)}</button>`).join('')}
       </div>
-      <label class="plan-check" title="The note is the brief. The runner on your desktop picks it up within a few minutes; the result shows in Act → Needs you.">
-        <input type="checkbox" ${t.agentWithPlan ? 'checked' : ''} ${actOn('change', 'planPatch', {agentWithPlan:'$checked'})} /> Share my plan</label>
+      <label class="plan-check" title="Adds your open tasks (name, day, domain, first 300 characters of each note) to the brief, for work like &quot;plan my week&quot; or &quot;draft a status update&quot;.">
+        <input type="checkbox" ${t.agentWithPlan ? 'checked' : ''} ${actOn('change', 'planPatch', {agentWithPlan:'$checked'})} /> Send my open tasks too</label>
       ${back}
     </div>`;
   }
@@ -211,8 +213,10 @@ const label = text => `<span class="plan-label">${text}</span>`;
     </div>
 
     <div class="plan-row plan-row-full">
-      <label class="${cls('note')} plan-note-col">${label('Note')}
-        <textarea id="plan-note" rows="2" placeholder="Optional note" ${actOn('change', 'planPatch', {note:'$value'})}>${esc(t.note || '')}</textarea>
+      <label class="${cls('note')} plan-note-col">${label(t.assignee === 'ai' ? 'Brief for the assistant' : 'Note')}
+        <textarea id="plan-note" rows="${t.assignee === 'ai' ? 5 : 2}" ${actOn('change', 'planPatch', {note:'$value'})}
+          placeholder="${t.assignee === 'ai' ? AI_BRIEF_HINT : 'Optional note'}">${esc(t.note || '')}</textarea>
+        ${t.assignee === 'ai' ? '<span class="plan-hint">The assistant only sees the task name and this brief. The runner on your desktop picks it up within a few minutes; the result shows in Act → Needs you.</span>' : ''}
       </label>
     </div>
 

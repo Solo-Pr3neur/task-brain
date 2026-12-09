@@ -4,7 +4,7 @@
  */
 import {
   state, DEFAULT_DURATION,
-  newTask, mondayOnOrBefore, addDaysLocal, formatYmd, formatHHMM, parseYmd, esc, uid,
+  newTask, mondayOnOrBefore, addDaysLocal, formatYmd, formatHHMM, parseYmd, esc, uid, dayLabel,
 } from './state.js';
 import { normalizeDomainId, domainLabel, DOMAINS as DOMAIN_LIST } from './domains.js';
 import { ensureProjectForDomain, ensureProjectsMigrated } from './projects.js';
@@ -94,7 +94,7 @@ export function domainFromName(name) {
 function snapLength(n) {
   const v = Math.round(Number(n));
   if (LENGTHS.includes(v)) return { value: v, warning: null };
-  if (!Number.isFinite(v) || v <= 0) return { value: DEFAULT_DURATION, warning: `length missing/invalid → ${DEFAULT_DURATION}` };
+  if (!Number.isFinite(v) || v <= 0) return { value: DEFAULT_DURATION, warning: `No length given — set to ${DEFAULT_DURATION} min` };
   // nearest allowed
   let best = LENGTHS[0];
   let bestD = Math.abs(v - best);
@@ -106,7 +106,7 @@ function snapLength(n) {
 }
 
 function normalizePriority(raw) {
-  if (raw === '' || raw == null) return { value: 0, warning: 'priority missing → 0' };
+  if (raw === '' || raw == null) return { value: 0, warning: 'No priority given — set to 0' };
   const n = Math.round(Number(raw));
   if (!Number.isFinite(n)) return { value: 0, error: `priority not a number: ${raw}` };
   if (n < 0 || n > 3) return { value: Math.max(0, Math.min(3, n)), warning: `priority ${n} clamped to 0–3` };
@@ -136,6 +136,9 @@ export function parseWho(raw) {
 }
 
 export const IMPORT_FIELDS = ['name', 'domain', 'projectId', 'activity', 'duration', 'lno', 'assignee'];
+
+/** Activity words people write in their plans that mean one of the four. */
+const ACTIVITY_ALIASES = { plan: 'research', planning: 'research' };
 
 /**
  * @param {{ monday?: Date, source?: string }} [opts] monday defaults to the selected Year week
@@ -167,7 +170,7 @@ export function validateAndBuildItems(items, opts = {}) {
     let dom = resolveDomainProject(item.domain || item.projectDomain);
     if (!dom.domain && domainFromName(name)) {
       dom = { ...domainFromName(name), warnings: [] };
-      reports.push({ row, level: 'info', message: `domain read from name → ${domainLabel(dom.domain)}${dom.project ? ' / ' + dom.project : ''} ("${name}")` });
+      reports.push({ row, level: 'info', message: `Domain taken from the name: ${domainLabel(dom.domain)}${dom.project ? ' / ' + dom.project : ''} ("${name}")` });
     }
     warnings.push(...(dom.warnings || []));
     if (!dom.domain) {
@@ -175,7 +178,7 @@ export function validateAndBuildItems(items, opts = {}) {
       dom = { domain: 'Personal', project: 'Unassigned', warnings: [] };
       const dup = warnings.indexOf('missing domain');
       if (dup >= 0) warnings.splice(dup, 1);
-      warnings.push('missing domain → Personal / Unassigned');
+      warnings.push('No domain given — put under Personal / Unassigned');
     }
     const projectLabel = item.project || dom.project || domainLabel(dom.domain);
     const projectId = ensureProjectRecord(dom.domain, projectLabel);
@@ -196,7 +199,7 @@ export function validateAndBuildItems(items, opts = {}) {
     const dayKey = String(item.weekday || '').trim().toLowerCase();
     const startRaw = String(item.start || '').trim();
     const fixed = startRaw.match(HHMM_RE);
-    if (startRaw && !fixed) warnings.push(`start "${startRaw}" is not HH:MM → ignored`);
+    if (startRaw && !fixed) warnings.push(`Start "${startRaw}" is not a time like 09:30 — ignored`);
     let start = null;
     let date = null;
     if (dayKey && DAY_OFFSET[dayKey] == null) {
@@ -209,14 +212,14 @@ export function validateAndBuildItems(items, opts = {}) {
     }
     if (!dayKey && (slotKey || fixed)) {
       // A time without a day cannot be placed: keep the task, unscheduled.
-      warnings.push('time without a day → unscheduled');
+      warnings.push('Time given but no day — left unscheduled');
     } else if (dayKey) {
       const dayDate = addDaysLocal(mon, DAY_OFFSET[dayKey]);
       date = formatYmd(dayDate);
       if (fixed) {
         start = `${fixed[1].padStart(2, '0')}:${fixed[2]}`;
       } else {
-        if (!slotKey) { slotKey = 'morning'; warnings.push('day without a time of day → morning'); }
+        if (!slotKey) { slotKey = 'morning'; warnings.push('Day given but no time — placed in the morning'); }
         const stackKey = date + '|' + slotKey;
         const preferred = SLOT_START[slotKey];
         const placed = nextFree[stackKey] != null ? nextFree[stackKey] : preferred;
@@ -228,13 +231,13 @@ export function validateAndBuildItems(items, opts = {}) {
     let reviewAt = item.reviewAt || null;
     if (status === 'someday' && !reviewAt) {
       reviewAt = formatYmd(addDaysLocal(mon, 7));
-      reports.push({ row, level: 'info', message: `backlog review set to ${reviewAt} ("${name}")` });
+      reports.push({ row, level: 'info', message: `Backlog item — first review on ${dayLabel(reviewAt)} ("${name}")` });
     }
 
     // Size column wins; without one, size follows priority.
     const sizeRaw = String(item.size || '').trim().toLowerCase();
     let size = SIZE_WORDS[sizeRaw] || null;
-    if (sizeRaw && !size) warnings.push(`size "${item.size}" is not simple|mid|complex → from priority`);
+    if (sizeRaw && !size) warnings.push(`Size "${item.size}" is not Simple, Mid or Complex — guessed from priority`);
     if (!size) {
       if (pr.value >= 3) size = 'complex';
       else if (pr.value >= 2) size = 'mid';
@@ -242,11 +245,12 @@ export function validateAndBuildItems(items, opts = {}) {
     }
 
     const activityRaw = String(item.activity || '').trim().toLowerCase();
-    const activity = ['research', 'communicate', 'act', 'learn'].includes(activityRaw) ? activityRaw : 'act';
-    if (activityRaw && activity !== activityRaw) warnings.push(`activity "${item.activity}" is not research|communicate|act|learn → act`);
+    const activityWord = ACTIVITY_ALIASES[activityRaw] || activityRaw;
+    const activity = ['research', 'communicate', 'act', 'learn'].includes(activityWord) ? activityWord : 'act';
+    if (activityRaw && activity !== activityWord) warnings.push(`Activity "${item.activity}" is not one of Research, Communicate, Act, Learn — set to Act`);
     const lnoRaw = String(item.lno || '').trim().toLowerCase();
     const lno = LNO_WORDS[lnoRaw] || null;
-    if (lnoRaw && !lno) warnings.push(`importance "${item.lno}" is not L, N or O (Leverage, Neutral, Optional), left empty`);
+    if (lnoRaw && !lno) warnings.push(`Importance "${item.lno}" is not L, N or O (Leverage, Neutral, Optional) — left empty`);
     const who = item.who != null && item.who !== ''
       ? parseWho(item.who)
       : { assignee: item.assignee, delegateTo: String(item.delegateTo || '').trim() };
@@ -297,7 +301,7 @@ function linkParents(tasks, reports) {
     const parent = inFile.get(key(wanted))
       || state.tasks.find(x => !x.done && x.status !== 'someday' && key(x.name) === key(wanted));
     if (!parent || parent === t || parent.parentId) {
-      reports.push({ row, level: 'warn', message: `parent "${wanted}" not found → top-level ("${t.name}")` });
+      reports.push({ row, level: 'warn', message: `Parent "${wanted}" not found — kept as a top-level task ("${t.name}")` });
       return;
     }
     t.parentId = parent.id;
@@ -400,17 +404,37 @@ function groupReports(reports) {
   return [...groups.values()];
 }
 
+/** One report section: a title, why it is there, then its items. */
+const REPORT_SECTIONS = {
+  error: ['Skipped', 'These rows were not imported. Fix them in the file and import again.'],
+  dup: ['Possible duplicates', 'Both were imported. Choose what happens to the new one.'],
+  warn: ['Best guesses', 'The file was unclear here, so the import picked a value. Open a task to change it.'],
+  info: ['Filled in for you', 'Nothing to do; listed so you know where it came from.'],
+};
+function reportSection(level, count, body) {
+  if (!count) return '';
+  const [title, why] = REPORT_SECTIONS[level];
+  return `<section class="import-group ${level}">
+    <div class="import-group-head"><span class="import-group-title">${title}</span><span class="import-count">${count}</span></div>
+    <p class="import-why">${why}</p>${body}</section>`;
+}
+
 function duplicatesHTML(dups) {
   if (!dups || !dups.length) return '';
-  const q = v => escapeHtml(JSON.stringify(String(v))).replace(/"/g, '&quot;');
-  return `<div class="import-group dup"><div class="section-label">Possible duplicates — imported, check these</div>
-    <ul class="import-report">${dups.map(d => `<li class="import-dup" id="dup-${escapeHtml(d.taskId)}">
-      <span><strong>${escapeHtml(d.name)}</strong> ~ ${escapeHtml(d.matchName)}${d.inFile ? ' (also in this file)' : ''} · <em>${escapeHtml(d.why)}</em></span>
+  return reportSection('dup', dups.length, `<ul class="import-items">${dups.map(d => `<li class="import-item import-dup" id="dup-${escapeHtml(d.taskId)}">
+      <span class="import-item-text"><strong>${escapeHtml(d.name)}</strong> <span class="import-sep">looks like</span> <strong>${escapeHtml(d.matchName)}</strong>${d.inFile ? ' (also in this file)' : ''}
+        <span class="import-names">${escapeHtml(d.why)}</span></span>
       <span class="import-dup-actions">
         <button type="button" class="btn" ${act('importDuplicateAction', d.taskId, d.matchId, 'keep')}>Keep both</button>
         <button type="button" class="btn" ${act('importDuplicateAction', d.taskId, d.matchId, 'sub')}>Make subtask</button>
         <button type="button" class="btn" ${act('importDuplicateAction', d.taskId, d.matchId, 'skip')}>Remove new</button>
-      </span></li>`).join('')}</ul></div>`;
+      </span></li>`).join('')}</ul>`);
+}
+
+/** Close the import report once it has been read. */
+export function importReportClose() {
+  const box = document.getElementById('week-plan-report');
+  if (box) box.innerHTML = '';
 }
 
 /**
@@ -438,7 +462,7 @@ export function importDuplicateAction(taskId, matchId, action) {
   }
   if (li) {
     const actions = li.querySelector('.import-dup-actions');
-    if (actions) actions.textContent = `— ${done}`;
+    if (actions) { actions.textContent = `✓ ${done[0].toUpperCase()}${done.slice(1)}`; actions.classList.add('is-done'); }
   }
 }
 
@@ -450,7 +474,7 @@ function showImportReport(msgEl, added, reports, monday, dups) {
     `Imported ${added} task${added === 1 ? '' : 's'} for the week of ${formatYmd(monday || weekMondayForImport())}.`,
     errors.length ? `${errors.length} row${errors.length === 1 ? '' : 's'} skipped.` : '',
     dups && dups.length ? `${dups.length} possible duplicate${dups.length === 1 ? '' : 's'}.` : '',
-    warns.length ? `${warns.length} warning${warns.length === 1 ? '' : 's'}.` : '',
+    warns.length ? `${warns.length} best guess${warns.length === 1 ? '' : 'es'} to check.` : '',
     infos.length ? `${infos.length} filled in automatically.` : '',
   ].filter(Boolean).join(' ');
   if (msgEl) {
@@ -460,15 +484,15 @@ function showImportReport(msgEl, added, reports, monday, dups) {
   }
   const box = document.getElementById('week-plan-report');
   if (!box) return;
-  const section = (level, title) => {
+  const section = level => {
     const groups = groupReports(reports.filter(r => r.level === level));
-    if (!groups.length) return '';
-    return `<div class="import-group ${level}"><div class="section-label">${title}</div>${groups.map(g => `
-      <details ${level === 'error' ? 'open' : ''}><summary>${escapeHtml(g.kind)} · ${g.rows.length} task${g.rows.length === 1 ? '' : 's'}</summary>
-        <ul class="import-report">${g.rows.map(r => `<li class="${level}">row ${r.row}${r.name ? ': ' + escapeHtml(r.name) : ''}</li>`).join('')}</ul>
-      </details>`).join('')}</div>`;
+    return reportSection(level, groups.reduce((n, g) => n + g.rows.length, 0), `<ul class="import-items">${groups.map(g => `
+      <li class="import-item"><span class="import-item-text">${escapeHtml(g.kind)}
+        <span class="import-names">${g.rows.map(r => escapeHtml(r.name || `row ${r.row}`)).join(' · ')}</span></span></li>`).join('')}</ul>`);
   };
-  box.innerHTML = section('error', 'Skipped rows') + duplicatesHTML(dups) + section('warn', 'Warnings — check these') + section('info', 'Filled in automatically');
+  box.innerHTML = `<div class="import-card">
+    <button type="button" class="btn import-close" ${act('importReportClose')}>Close</button>
+    ${section('error')}${duplicatesHTML(dups)}${section('warn')}${section('info')}</div>`;
 }
 
 function escapeHtml(s) {

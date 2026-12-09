@@ -25,9 +25,9 @@ test('domains are read from task names; finished items do not warn about plannin
   const warnFor = name => rows.filter(r => r.level === 'warn' && r.message.endsWith(`("${name}")`)).map(r => r.message);
   assert.deepEqual(warnFor('Dorst Terms define'), [], 'done + domain from name → no warnings');
   assert.deepEqual(warnFor('List of Beta countries'), [
-    'missing domain → Personal / Unassigned ("List of Beta countries")',
-    'priority missing → 0 ("List of Beta countries")',
-    'length missing/invalid → 30 ("List of Beta countries")',
+    'No domain given — put under Personal / Unassigned ("List of Beta countries")',
+    'No priority given — set to 0 ("List of Beta countries")',
+    'No length given — set to 30 min ("List of Beta countries")',
   ], 'one domain warning, not two');
 });
 
@@ -71,7 +71,7 @@ test('template columns: size, activity, LNO, who and an exact start time', () =>
   assert.equal(call.delegateTo, 'Anna');
   assert.equal(training.date, null);
   assert.equal(training.size, 'complex');
-  assert.ok(rows.some(r => r.level === 'warn' && /time without a day/.test(r.message)));
+  assert.ok(rows.some(r => r.level === 'warn' && /Time given but no day/.test(r.message)));
   assert.ok(!rows.some(r => r.level === 'error'));
 });
 
@@ -89,6 +89,13 @@ test('parent column makes subtasks, also when the parent was imported before', (
   assert.equal(review.parentId, launch.id);
   assert.equal(ship.parentId, launch.id, 'parent match ignores case');
   assert.equal(orphan.parentId ?? null, null);
-  assert.ok(rows.some(r => /parent "Nothing like this" not found/.test(r.message)));
+  assert.ok(rows.some(r => /Parent "Nothing like this" not found/.test(r.message)));
   assert.ok(!('_parentName' in review) && !('_row' in review));
+});
+
+test('activity "plan" counts as research, without a warning', () => {
+  const CSV = 'Key word,Domain,Project,Priority,Length,Activity\nRoadmap,ALFA,,2,30,plan';
+  const { tasks, rows } = I.validateAndBuildItems(I.csvRowsToItems(I.parseCsvText(CSV)), { monday: new Date(2026, 9, 19) });
+  assert.equal(tasks[0].activity, 'research');
+  assert.ok(!rows.some(r => /Activity/.test(r.message)));
 });

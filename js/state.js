@@ -190,6 +190,12 @@ export function pad2(n) { return String(n).padStart(2, '0'); }
 export function formatYmd(d) {
   return `${ d.getFullYear() }-${ pad2(d.getMonth() + 1) }-${ pad2(d.getDate()) }`;
 }
+/** Day picker label, day first: "02 Monday 11" for 2026-11-02. */
+export function dayLabel(ymd) {
+  const d = parseYmd(ymd);
+  if (!d) return String(ymd || '');
+  return `${ymd.slice(8)} ${d.toLocaleDateString('en-US', { weekday: 'long' })} ${ymd.slice(5, 7)}`;
+}
 export function parseYmd(ymd) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(ymd || '').trim());
   if (!m) return null;
