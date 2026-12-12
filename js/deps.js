@@ -11,4 +11,6 @@ export const deps = {
   ensureYearWeekMonday() {},
   ghConnected() { return false; },
   ghPush() {},
+  weekLnoStats() { return null; },
+  renderDevelop() {},
 };

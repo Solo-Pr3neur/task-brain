@@ -339,6 +339,8 @@ textarea:focus { outline: none; border-color: var(--txt3); }
 .defer-pill:hover { border-color: var(--txt); }
 /* The date input covers the pill, so a click anywhere on it opens the picker. */
 .defer-date input[type=date] { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
+.defer-confirm { background: var(--txt); color: var(--bg); border-color: var(--txt); font-weight: 700; }
+.defer-confirm[hidden] { display: none; }
 .defer-select {
   width: 100%; padding: 6px 8px; font-size: 13px;
   border: 1px solid var(--border-md); border-radius: var(--radius); background: var(--card); color: var(--txt);
@@ -1212,35 +1214,40 @@ body.dashboard-active .header { margin-bottom: 0.75rem; padding-bottom: 0.65rem;
 
 /* ----- Develop: the skills grid across the page, this week's learning beside it ----- */
 .develop-layout { display: grid; grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr); gap: 16px; align-items: start; }
-.skills-panel {
-  margin: 0; padding: 16px;
-  border: 1px solid var(--border); border-radius: var(--radius-lg);
-  background: var(--card);
-}
-.skills-add { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; align-items: center; }
-.skills-add input, .skills-add select {
-  font-size: 13px; padding: 6px 8px; border: 0.5px solid var(--border-md);
-  border-radius: var(--radius); background: var(--bg); color: var(--txt); font-family: var(--sans);
-}
-.skills-add input[type=text] { flex: 1 1 220px; font-size: 15px; padding: 8px 10px; }
-.skill-matrix {
-  display: grid; grid-template-columns: 20px 1fr 1fr; grid-template-rows: auto auto 20px;
-  grid-template-areas: "y now schedule" "y opp decide" ". x x"; gap: 8px;
-}
-.skill-now { grid-area: now; } .skill-schedule { grid-area: schedule; }
-.skill-opportunistic { grid-area: opp; } .skill-decide { grid-area: decide; }
-.axis { font-size: 12px; color: var(--txt3); }
-.axis-y { grid-area: y; writing-mode: vertical-rl; transform: rotate(180deg); text-align: center; }
-.axis-x { grid-area: x; text-align: center; }
-.skill-cell { min-height: 150px; border-radius: var(--radius-lg); padding: 12px 14px; background: var(--bg); border: 1px solid var(--border); }
-.skill-now { background: color-mix(in srgb, var(--signal) 22%, var(--card)); }
-.skill-cell h3 { font-size: 15px; font-weight: 700; }
-.skill-hint { font-size: 12px; color: var(--txt2); margin: 2px 0 10px; }
-.skill-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.skill-chip { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; padding: 4px 6px 4px 12px; border-radius: 999px; background: var(--card); border: 1px solid var(--border-md); }
-.skill-chip button { border: 0; background: none; color: var(--txt3); cursor: pointer; font-size: 11px; padding: 2px 4px; }
-.skill-chip button:hover { color: var(--txt); }
-.skill-empty { font-size: 13px; color: var(--txt3); }
+.skills-panel { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.develop-card-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
+.develop-card-head h3 { margin-bottom: 0; }
+.develop-sub { display: block; font-size: 12px; color: var(--txt3); margin-top: 2px; }
+.develop-link { border: 0; background: none; padding: 6px 0; min-height: 0; color: var(--txt2); text-decoration: underline; cursor: pointer; }
+.develop-toggle { display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--txt2); margin-top: 10px; cursor: pointer; }
+.develop-reflect-line { font-size: 14px; margin: 4px 0; }
+.develop-reflect-line span { color: var(--txt3); }
+.develop-hyp { border-top: 1px solid var(--border); padding: 12px 0 4px; }
+.develop-hyp.status-open .develop-hyp-text { font-weight: 700; }
+.develop-hyp-text { font-size: 15px; line-height: 1.4; }
+.develop-hyp-meta { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.develop-lens { background: color-mix(in srgb, var(--work) 22%, var(--card)); }
+.develop-evidence, .develop-past { font-size: 13px; color: var(--txt2); margin: 4px 0; }
+.develop-evidence summary, .develop-past summary, .develop-legacy summary { cursor: pointer; padding: 6px 0; }
+.develop-evidence ul, .develop-past ul { padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+.develop-tasks { color: var(--txt3); }
+.develop-hyp-responses { list-style: none; font-size: 13px; color: var(--decided-ink); margin: 4px 0; }
+.develop-actions, .develop-row-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.develop-actions .btn, .develop-types .btn { min-height: 40px; }
+.develop-response > span:first-child { display: flex; flex-direction: column; min-width: 0; }
+.develop-signals { list-style: none; display: flex; flex-direction: column; gap: 10px; margin: 8px 0; }
+.develop-signals li { display: flex; flex-direction: column; border-top: 1px solid var(--border); padding-top: 8px; }
+.develop-signal-area { font-size: 14px; font-weight: 700; }
+.develop-signal-counts { font-size: 14px; }
+.develop-signals .develop-link { align-self: flex-start; }
+.develop-panel .develop-note { margin: 4px 0 8px; }
+.develop-lens-pick { display: flex; flex-direction: column; gap: 8px; margin: 8px 0; }
+.develop-lens-opt { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--border-md); border-radius: var(--radius); cursor: pointer; font-size: 14px; }
+.develop-lens-opt input { margin-top: 3px; }
+.develop-lens-opt em { display: block; font-style: normal; font-size: 12px; color: var(--txt3); margin-top: 2px; }
+.develop-types { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 12px; }
+.develop-types .btn[disabled] { opacity: 0.5; cursor: not-allowed; }
+.develop-legacy summary { font-size: 15px; font-weight: 700; }
 .develop-side { display: flex; flex-direction: column; gap: 12px; }
 .develop-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 14px 16px; }
 .develop-card h3 { font-size: 15px; font-weight: 700; margin-bottom: 8px; }
@@ -1340,10 +1347,12 @@ body.dashboard-active .header { margin-bottom: 0.75rem; padding-bottom: 0.65rem;
   display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
   margin-bottom: 8px;
 }
+.year-week-num { display: inline-flex; align-self: stretch; }
 .year-week-num input {
-  width: 64px; padding: 4px 6px;
+  width: 64px; padding: 0 6px; text-align: center;
+  font-size: 13px; font-weight: 500;
   border: 0.5px solid var(--border-md); border-radius: var(--radius);
-  background: var(--card); color: var(--txt);
+  background: transparent; color: var(--txt);
 }
 .proto-grid { display: flex; flex-wrap: wrap; gap: 8px 12px; margin-bottom: 10px; }
 .proto-grid label { font-size: 12px; color: var(--txt2); display: flex; gap: 6px; align-items: center; }
@@ -1589,6 +1598,10 @@ body.dashboard-active .app-footer { padding: 6px 0 0; }
   .header .phase-tab.active .tab-icon { background: var(--txt); color: var(--bg); }
   .tab-icon { display: grid; place-items: center; width: 40px; height: 26px; border-radius: 999px; font-size: 15px; }
   .app-footer { padding: 10px 0 4px; }
+  /* Like an app: the page only scrolls up and down. Strips that scroll sideways allow it themselves. */
+  html, body { touch-action: pan-y; }
+  #dash-board-panel .board-toolbar, .activity-filter { touch-action: pan-x pan-y; overscroll-behavior-x: contain; }
+  .year-grid-wrap { overflow-x: hidden; }
   /* Bigger targets for a finger. */
   .btn { min-height: 38px; }
   .card-actions .card-btn, .chip-actions .card-btn { width: 34px; height: 34px; }
@@ -1621,7 +1634,7 @@ body.dashboard-active .app-footer { padding: 6px 0 0; }
   .day-panel { border-radius: var(--radius); }
   .day-hint { display: none; }
   .day-calendar { min-height: 0; }
-  .board-panel { overflow: auto; }
+  .board-panel { overflow-x: hidden; overflow-y: auto; }
   .board-switch { display: none; }
   .next-list { max-width: 100%; }
   .board-head { position: static; }
@@ -1629,7 +1642,7 @@ body.dashboard-active .app-footer { padding: 6px 0 0; }
   .activity-filter::-webkit-scrollbar { display: none; }
   .activity-filter .seg-tab { flex: 1; justify-content: center; }
   .board-filter { height: 38px; }
-  .needs-actions { flex-wrap: wrap; margin-left: 0; }
+  .needs-actions { flex: 1 1 100%; flex-wrap: wrap; margin-left: 0; }
   #dash-board-panel .board-toolbar { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 2px; }
   #dash-board-panel #domain-chip-strip { flex-wrap: nowrap; }
   #dash-board-panel .board-toolbar .domain-chip,
@@ -1643,9 +1656,9 @@ body.dashboard-active .app-footer { padding: 6px 0 0; }
   #day-calendar .cal-block:not(.timer-running) .chip-timer-time.zero { display: none; }
   /* Develop: one column. */
   .develop-layout { grid-template-columns: 1fr; }
-  .skill-matrix { grid-template-columns: 1fr; grid-template-areas: "now" "schedule" "opp" "decide"; grid-template-rows: none; }
-  .axis { display: none; }
-  .skill-cell { min-height: 0; }
+  .develop-actions .btn, .develop-types .btn, .develop-row-actions .btn:not(.develop-link) { min-height: 44px; }
+  .develop-types .btn { flex: 1 1 100%; text-align: left; }
+  .develop-list li { flex-wrap: wrap; }
   /* Plan: the calendars only, one month or one day at a time. */
   .year-view-desktop-only { display: none; }
   #year-recurring-wrap, #year-config { display: none; }
@@ -1656,11 +1669,24 @@ body.dashboard-active .app-footer { padding: 6px 0 0; }
     flex: 1; display: flex; flex-direction: column;
     width: 100%;
   }
-  .year-month-mobile-wrap .year-month-grid { gap: 4px; flex: none; align-content: start; }
+  .year-month-mobile-wrap .year-month-grid { gap: 4px; align-content: stretch; }
   .year-month-card.large .year-cell { min-height: 54px; height: 54px; font-size: 15px; border-radius: 8px; }
   .year-mobile-stats { display: flex; gap: 1rem; margin-bottom: 10px; }
   .year-mobile-stats-compact { gap: 0.85rem; margin-bottom: 8px; font-size: 12px; color: var(--txt3); }
   .year-week-scroll { height: calc(100dvh - 220px); max-height: none; overflow-x: hidden; }
+  /* Week: columns are narrow, so a card is its name only (Done and Defer live on Act). */
+  #year-grid .year-task-block { left: 2px; right: 2px; padding: 2px 3px 4px; }
+  #year-grid .year-task-block .card-actions { display: none; }
+  #year-grid .year-task-block .yt-name { font-size: 11px; line-height: 1.2; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+  .year-week-num input { width: 52px; font-size: 14px; }
+  /* Month: the grid takes the rest of the screen. */
+  html body.year-active { display: flex; flex-direction: column; min-height: 100dvh; }
+  body.year-active #app, body.year-active #phase-year.active,
+  body.year-active .year-grid-wrap, body.year-active #year-grid { flex: 1 0 auto; display: flex; flex-direction: column; }
+  body.year-active .year-grid-wrap { margin-bottom: 0.5rem; }
+  .year-month-mobile-wrap { flex: 1 0 auto; }
+  .year-month-mobile-wrap .year-month-grid { flex: 1 0 auto; grid-template-rows: auto; grid-auto-rows: minmax(54px, 1fr); }
+  .year-month-mobile-wrap .year-month-card.large .year-cell { height: auto; }
   .year-config { margin-top: 0.75rem; }
 }
 

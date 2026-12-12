@@ -19,10 +19,14 @@ export const COLLECTIONS = [
   { name: 'blockSkips', path: ['blockSkips'], key: s => `${ s.date }|${ s.blockId }` },
   { name: 'imports', path: ['imports'] },
   { name: 'errands', path: ['errands'] },
+  { name: 'developReflections', path: ['developReflections'] },
+  { name: 'developHypotheses', path: ['developHypotheses'] },
+  { name: 'developResponses', path: ['developResponses'] },
+  { name: 'developChecks', path: ['developChecks'] },
 ];
 
 /** Payload fields outside the collections. Last writer wins as one unit. */
-const SETTINGS_KEYS = ['groupCounter', 'collapsedDomains', 'yearRhythm', 'domainColors'];
+const SETTINGS_KEYS = ['groupCounter', 'collapsedDomains', 'yearRhythm', 'domainColors', 'developSettings'];
 
 let snapshot = null;
 
@@ -124,7 +128,7 @@ function stamp(item) {
 }
 
 /** Fields that travel with the done flag: the copy that last switched done also keeps its day. */
-const DONE_FIELDS = ['done', 'status', 'doneAt', 'doneChangedAt', 'date', 'missed', 'trackedMs', 'timerStartedAt'];
+const DONE_FIELDS = ['done', 'status', 'doneAt', 'doneChangedAt', 'date', 'missed', 'slipHandled', 'trackedMs', 'timerStartedAt'];
 
 /**
  * Done is merged on its own clock. A device that opens with old data rolls yesterday's open tasks
