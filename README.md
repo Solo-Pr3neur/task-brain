@@ -22,7 +22,6 @@ Your data lives in a **private GitHub repo you create**. The app reads and write
 ## Planned after this beta
 
 - Voice session → transcript → validated week JSON in the private repo, plus a weekly prebrief.
-- Supabase auth instead of a PAT.
 - Inbox/email, Drive/Coda/Notion, search, classifiers, multi-user auth, Projects: KPI / OKR / budget.
 
 Do not build these during the beta month unless the owner asks. Code tasks and constraints: [docs/work/2026-10-03-v2-agent-brief.md](docs/work/2026-10-03-v2-agent-brief.md).
