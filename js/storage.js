@@ -9,6 +9,7 @@ import { normalizeCustomDomains, normalizeDomainColors } from './domains.js';
 import { deps } from './deps.js';
 import { stampChanges, markClean, pruneTombstones, setDirty } from './merge.js';
 import { normalizeErrands } from './agent-core.js';
+import { applyDevelopPayload } from './develop.js';
 
 export function save() {
   const changed = stampChanges(getPersistPayload());
@@ -29,7 +30,7 @@ export function save() {
 
 export function getPersistPayload() {
   return {
-    version: 16,
+    version: 17,
     updatedAt: new Date().toISOString(),
     settingsUpdatedAt: state.settingsUpdatedAt || null,
     tombstones: state.tombstones || [],
@@ -49,6 +50,11 @@ export function getPersistPayload() {
     imports: state.imports || [],
     domainColors: state.domainColors || {},
     errands: state.errands || [],
+    developReflections: state.developReflections || [],
+    developHypotheses: state.developHypotheses || [],
+    developResponses: state.developResponses || [],
+    developChecks: state.developChecks || [],
+    developSettings: state.developSettings || null,
   };
 }
 
@@ -76,6 +82,9 @@ export function applyPersistPayload(d) {
   state.activityRules = normalizeActivityRules(d.activityRules);
   state.blockSkips = Array.isArray(d.blockSkips) ? d.blockSkips : [];
   state.imports = Array.isArray(d.imports) ? d.imports : [];
+  // v16 → v17: Develop as a diagnostic (js/develop.js): developReflections / developHypotheses /
+  // developResponses / developChecks and developSettings. Absent = empty, default settings.
+  applyDevelopPayload(d);
   // v15 → v16: tasks gain `slipHandled`, the last missed day already decided on (absent = none).
   // v14 → v15: tasks gain `blockedBy` (ids it waits on) and `outcome` ({ result, note }); absent = none.
   // v13 → v14: tasks gain `deferred`, the days they were deferred away from (absent = none).

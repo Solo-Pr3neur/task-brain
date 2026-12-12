@@ -53,6 +53,12 @@ export const state = {
   imports: [],
   domainColors: {},
   errands: [],
+  /** Develop (js/develop.js), data v17. */
+  developReflections: [],
+  developHypotheses: [],
+  developResponses: [],
+  developChecks: [],
+  developSettings: null,
   /** agent/results.json from the data repo: read-only here, the desktop runner writes it. */
   agentResults: null,
   errandEditId: null,

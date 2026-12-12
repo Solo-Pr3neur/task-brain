@@ -19,10 +19,14 @@ export const COLLECTIONS = [
   { name: 'blockSkips', path: ['blockSkips'], key: s => `${ s.date }|${ s.blockId }` },
   { name: 'imports', path: ['imports'] },
   { name: 'errands', path: ['errands'] },
+  { name: 'developReflections', path: ['developReflections'] },
+  { name: 'developHypotheses', path: ['developHypotheses'] },
+  { name: 'developResponses', path: ['developResponses'] },
+  { name: 'developChecks', path: ['developChecks'] },
 ];
 
 /** Payload fields outside the collections. Last writer wins as one unit. */
-const SETTINGS_KEYS = ['groupCounter', 'collapsedDomains', 'yearRhythm', 'domainColors'];
+const SETTINGS_KEYS = ['groupCounter', 'collapsedDomains', 'yearRhythm', 'domainColors', 'developSettings'];
 
 let snapshot = null;
 
