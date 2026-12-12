@@ -52,7 +52,7 @@ Every record in `data.json` carries `updatedAt`, and deletions leave short-lived
 
 The app cannot run agents: it is a static page, and no keys go in the browser. A small runner on an always-on desktop does the work.
 
-- Every 5 minutes a systemd user timer runs `scripts/agent_runner.mjs`. It pulls a clone of the data repo, runs due work (open tasks for the assistant, errands whose time has come), and commits `agent/results.json`. The app reads that file and never writes it; the runner never edits `data.json`.
+- Every 5 minutes a systemd user timer runs `scripts/agent_runner.mjs`. It refreshes a read-only clone of the data repo, runs due work (open tasks for the assistant, errands whose time has come), and writes `agent/results.json` through the GitHub API (`gh api`), the way the app writes `data.json`. It never pushes with git. The app reads that file and never writes it; the runner never edits `data.json`.
 - **Claude** runs through the Claude Code CLI on the desktop, so it uses that machine's claude.ai login (your plan); task-brain never sees or stores it. Each run is locked down: no shell, no connectors (Gmail, Drive), file tools only inside its own run folder (`~/.local/share/task-brain-agent/runs/<id>`), plus web search. It drafts and researches; anything that would send, buy, or book comes back under "Needs your approval".
 - **Local** runs on Ollama (`qwen2.5:7b` by default), with no tools: nothing leaves the machine.
 - When the plan's usage limit is hit, or Ollama is down, the work stays queued and the panel says so; it retries on later ticks. Missed errand days (desktop off) are not caught up.
