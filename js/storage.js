@@ -30,7 +30,8 @@ export function save() {
 
 export function getPersistPayload() {
   return {
-    version: 17,
+    // v18: tasks carry createdAt and outcome.length (both optional; normalizeTask fills absent as unknown).
+    version: 18,
     updatedAt: new Date().toISOString(),
     settingsUpdatedAt: state.settingsUpdatedAt || null,
     tombstones: state.tombstones || [],

@@ -2,7 +2,7 @@
 type: work
 title: Develop as a diagnostic (design and slices)
 updated: 2026-12-12
-expires: 2027-02-28
+expires: 2027-03-31
 ---
 # Develop as a diagnostic
 
@@ -30,19 +30,22 @@ Grouped by project (else domain) × activity, last 4 weeks:
 - **slip**: days in `missed`. **redefer**: a task deferred 2+ times (`deferred`); one deferral is prioritising.
 - **failed / partial**: `outcome.result` (only asked on bigger tasks).
 - **draining**: the `draining` flag, dated by `doneAt` or the task's day.
-- **overrun**: timed (`trackedMs` ≥ 5 min) and > 1.25 × planned length. Hidden below 5 timed tasks in a
-  group; the coverage note says so.
-- Not available yet: how long a task stayed blocked (no `lockedSince`), which areas create mess (no
-  `createdAt`). Cheap later captures: a shorter / as planned / longer tap on the outcome sheet; `createdAt`.
+- **overrun**: the owner tapped **Longer** on the outcome sheet (`outcome.length`), or the timer shows
+  > 1.25 × planned length (`trackedMs` ≥ 5 min). The owner's answer beats the timer. Hidden below 5 measured
+  (timed or rated) tasks in a group; the coverage note says so.
+- Not available yet: how long a task stayed blocked (no `lockedSince`). New tasks carry `createdAt` (v18), so
+  "which areas create mess" can be counted once there is history.
 
-## Data (data.json v17)
+## Data (data.json v17, v18 for the task fields)
 - `developReflections` `{ id, week:'2026-W50', hard, draining, outOfDepth }`
 - `developHypotheses` `{ id, text, originalText?, area:{projectId,domain,activity}, source:owner|reflection|signal|legacy-skill,
   lens:[capability|opportunity|motivation], lensNote, status:open|confirmed|rejected|retired, rejectReason, evidence:[…] }`
-- `developResponses` `{ id, hypothesisId, type, text, who?, track?, weeklyMinutes?, taskIds, success:{text, areaKey, baseline, checkAfter}, status:open|closed|dropped }`
+- `developResponses` `{ id, hypothesisId, type, text, who?, track?, weeklyMinutes?, sessions?, taskIds, success:{text, areaKey, baseline, checkAfter}, status:open|closed|dropped }`
+  (track / weeklyMinutes / sessions only on `train`)
 - `developChecks` `{ id, responseId, at, baseline, current, ownerVerdict:better|same|worse|unsure, note }`
 - `developSettings` `{ weeklyMinutes:480, split, sundayReflection }` (settings: last writer wins)
 - The four lists merge record by record (`js/merge.js`). "Edited" is history (`originalText`), not a status.
+- v18 on tasks: `createdAt` (absent = before v18, unknown) and `outcome.length` shorter|planned|longer.
 
 ## Responses
 | type | typical lens | what it does in Shijin |
@@ -53,7 +56,7 @@ Grouped by project (else domain) × activity, last 4 weeks:
 | delegate | opportunity | a hand-over task; with a name, open evidence tasks get it as delegate |
 | recover | opportunity / motivation | plans the break after each open evidence task (`js/recovery.js`) |
 | ask | capability / opportunity | a Communicate task "Ask: …" |
-| train | capability | Dojo order + Learn blocks (**slice 2**; at most 3 open) |
+| train | capability | Learn blocks each week + a Dojo order (at most 3 open) |
 | monitor | any | nothing but a check date |
 
 The lens only orders the list; every type is always offered and "monitor" is always last.
@@ -66,13 +69,27 @@ Main column: checks due → this week's reflection (and the Sunday toggle) → h
 shows (with timing coverage), Leverage this week, old skills list (each can become a hypothesis).
 Phones: one column, edits in the bottom sheet, 44px controls, no sideways scroll.
 
-## Shijin ↔ Dojo contract (slice 2/3; files in the private data repo)
+## Training (slice 2)
+- The owner picks a track (knowledge / dev / business), minutes a week (starts at what is left of that
+  track's budget, 30–120) and sessions a week (default 2).
+- Each week (on app start, and when the training opens) it gets that many **Learn** tasks on the days still
+  ahead, work days first, one per day, **no start time**: the owner places them. Ending the training removes
+  its unfinished future blocks; done ones stay.
+- Budget card (side column): per track, minutes planned by open trainings and minutes done this week against
+  weekly budget × split. Over budget is allowed and shown in red; editing the budget lives there too.
+
+## Shijin ↔ Dojo contract (files in the private data repo)
 Same pattern as `agent/results.json`: one writer per file, the other side only reads.
-- `dojo/orders.json`, written by Shijin, **only `train` responses**:
-  `{ version:1, exportedAt, budget, orders:[{ id, hypothesis, lensNote, gap, track, weeklyMinutes, success:{text}, openedAt, blocks:[{ taskId, date, start, duration, done }] }] }`
+- `dojo/orders.json`, written by Shijin (`js/dojo.js`), **only open `train` responses**:
+  `{ version:1, exportedAt, budget, orders:[{ id, hypothesis, lensNote, gap, track, weeklyMinutes, sessions, success:{text}, openedAt, blocks:[{ taskId, date, start, duration, done }] }] }`.
+  Written after a successful `data.json` save, only when it differs from what this device last wrote
+  (409/422 → fresh sha, once). Never created while there has never been an order.
 - `dojo/progress.json`, written by Dojo: `{ version:1, updatedAt, orders:{ <id>:{ sessions:[{ date, minutes, taskId?, note }], status? } } }`
-- Schemas next to `schema/plan.schema.json`. Spaced review belongs to Dojo; Shijin stops creating
-  +1/+7/+30 reviews for order-linked learn tasks once `progress.json` exists.
+- Schemas: `schema/dojo-orders.schema.json`, `schema/dojo-progress.schema.json`.
+- Shijin reads `progress.json` on start and when Develop renders (at most once a minute), shows
+  "Dojo: n sessions, m min" on each training, and keeps the last copy in localStorage (not in data.json).
+- Spaced review belongs to Dojo: once `progress.json` exists, finishing a Learn task linked to an order adds
+  no +1/+7/+30 reviews. Other learning keeps them.
 
 ## Migration
 - `skills` stay and still merge. Adding a skill no longer seeds a Learn block; existing "Learn every week"
@@ -94,8 +111,9 @@ opportunity → environment (fixed prep blocks) or reduce; dread writing cover l
 - Signals never start a hypothesis → invest in capture, not inference.
 
 ## Slices
-1. **This PR**: signals, reflection + Sunday task, hypotheses, lens → response (all but train), checks,
-   data v17 with merge. Includes the unmerged "Mobile fixes" commit (data v16), which v17 builds on.
-2. Train responses, Learn blocks, budget meter, `dojo/orders.json` export and schemas.
-3. Read `dojo/progress.json`; stop Shijin reviews for order-linked learning.
-4. Duration tap on the outcome sheet; `createdAt` on new tasks.
+1. Done (#37): signals, reflection + Sunday task, hypotheses, lens → response (all but train), checks,
+   data v17 with merge, plus the "Mobile fixes" commit (data v16).
+2. Done: train responses, Learn blocks, budget meter, `dojo/orders.json` export and schemas.
+3. Done: read `dojo/progress.json`; stop Shijin reviews for order-linked learning.
+4. Done: Shorter / As planned / Longer on the outcome sheet feeds "took longer"; `createdAt` on new tasks (v18).
+Next: Dojo itself (separate app) reads orders.json and writes progress.json. Then the 4- and 8-week checks above.

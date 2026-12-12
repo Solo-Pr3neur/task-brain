@@ -61,6 +61,8 @@ export const state = {
   developSettings: null,
   /** agent/results.json from the data repo: read-only here, the desktop runner writes it. */
   agentResults: null,
+  // dojo/progress.json as last read (js/dojo.js); never saved into data.json.
+  dojoProgress: null,
   errandEditId: null,
 };
 
@@ -465,9 +467,16 @@ export function normalizeTask(t) {
     slipHandled: /^\d{4}-\d{2}-\d{2}$/.test(String(t.slipHandled || '')) ? String(t.slipHandled) : null,
     // v14 → v15: tasks it waits on, and what came out of it (js/outcome.js; absent = none).
     blockedBy: Array.isArray(t.blockedBy) ? [...new Set(t.blockedBy.map(String).filter(id => id && id !== String(t.id)))] : [],
+    // v17 → v18: `length` is the owner's own "shorter / as planned / longer" (absent = not asked).
     outcome: t.outcome && typeof t.outcome === 'object'
-      ? { result: ['planned', 'partial', 'failed'].includes(t.outcome.result) ? t.outcome.result : null, note: String(t.outcome.note || '') }
+      ? {
+        result: ['planned', 'partial', 'failed'].includes(t.outcome.result) ? t.outcome.result : null,
+        note: String(t.outcome.note || ''),
+        ...(['shorter', 'planned', 'longer'].includes(t.outcome.length) ? { length: t.outcome.length } : {}),
+      }
       : null,
+    // v17 → v18: when the task was made (absent = before v18, unknown).
+    createdAt: t.createdAt ? String(t.createdAt) : null,
     priority: t.priority != null ? Number(t.priority) : null,
     timepressure: t.timepressure || null,
     trackedMs: Math.max(0, Number(t.trackedMs) || 0),
@@ -493,6 +502,7 @@ export function newTask(name, extra) {
   return normalizeTask({
     id: uid(), name, who: '', note: '', blockingNote: '', parentId: null, blocking: null, lt: null, size: null,
     subtasks: [], draining: false, done: false, trackedMs: 0, timerStartedAt: null,
+    createdAt: new Date().toISOString(),
     ...(extra || {}),
   });
 }

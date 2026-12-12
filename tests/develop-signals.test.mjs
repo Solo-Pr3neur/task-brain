@@ -45,7 +45,7 @@ test('overruns stay hidden until enough tasks were timed, and the note says why'
   const g1 = groupOf(few, 'dev');
   assert.equal(g1.counts.overrun, 0);
   assert.equal(g1.overrunShown, false);
-  assert.match(coverageNote(g1), /2 of 3 finished tasks were timed: too few/);
+  assert.match(coverageNote(g1), /2 of 3 finished tasks were timed or rated for length: too few/);
 
   const many = computeSignals(
     Array.from({ length: MIN_TIMED }, (_, i) => timed('t' + i, i < 3 ? 60 : 30)),
@@ -53,6 +53,18 @@ test('overruns stay hidden until enough tasks were timed, and the note says why'
   const g2 = groupOf(many, 'dev');
   assert.equal(g2.overrunShown, true);
   assert.equal(g2.counts.overrun, 3, '60 min on a 30 min task is an overrun; 30 on 30 is not');
+});
+
+test('the owner\'s "Longer" counts as an overrun without a timer, and beats the timer', () => {
+  const rated = (id, length, trackedMs = 0) => task({ id, projectId: 'dev', done: true, doneAt: '2026-12-10T10:00:00Z', duration: 30, trackedMs, outcome: { result: 'planned', note: '', length } });
+  const r = computeSignals([
+    rated('a', 'longer'), rated('b', 'longer'), rated('c', 'planned'), rated('d', 'shorter'),
+    rated('e', 'planned', 90 * 60000), // the timer ran on, but the owner says as planned
+  ], { today: TODAY });
+  const g = groupOf(r, 'dev');
+  assert.equal(g.timed, 5);
+  assert.equal(g.overrunShown, true);
+  assert.equal(g.counts.overrun, 2);
 });
 
 test('timer runs under five minutes do not count as timed', () => {
