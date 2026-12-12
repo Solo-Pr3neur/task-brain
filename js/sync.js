@@ -4,7 +4,6 @@ import { deps } from './deps.js';
 import { mergePayloads, isDirty, setDirty } from './merge.js';
 
 /* ---------- GitHub data.json sync (bar-shifts pattern) ---------- */
-// BACKLOG: Supabase auth + per-user private sync when opening to other users.
 export const DATA_PATH = 'data.json';
 export const LS_GH_TOKEN = 'tb-gh-token';
 export const LS_GH_OWNER = 'tb-gh-owner';
