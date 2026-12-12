@@ -7,8 +7,9 @@
  *   redefer   a task deferred 2+ times (`deferred`); one deferral is normal prioritising and is not counted
  *   failed    outcome "Didn't work"         partial   outcome "Partly"
  *   draining  marked draining (undated flag: dated by doneAt, else its day)
- *   overrun   timed with the timer and took > 1.25 × its planned length. Only shown for a group with at
- *             least MIN_TIMED timed tasks; below that the coverage note says why.
+ *   overrun   took longer than planned: the owner said "Longer" on the outcome sheet, or the timer shows
+ *             > 1.25 × the planned length. A task counts as measured when it has either. Only shown for a
+ *             group with at least MIN_TIMED measured tasks; below that the coverage note says why.
  */
 
 export const SIGNAL_KINDS = ['slip', 'redefer', 'failed', 'partial', 'overrun', 'draining'];
@@ -95,10 +96,14 @@ export function computeSignals(tasks, { today = ymdOf(new Date()), weeks = 4 } =
     if (result === 'partial') add(g, 'partial', t);
     if (t.draining) add(g, 'draining', t);
     const tracked = Number(t.trackedMs) || 0;
-    if (tracked >= MIN_TRACKED_MS) {
+    const said = t.outcome && t.outcome.length;
+    const timed = tracked >= MIN_TRACKED_MS;
+    if (timed || said) {
       g.timed += 1;
       const planned = (Number(t.duration) || 0) * 60000;
-      if (planned > 0 && tracked > OVERRUN_FACTOR * planned) add(g, 'overrun', t);
+      // The owner's own answer wins over the timer: a timer left running says less than "Longer".
+      const longer = said ? said === 'longer' : planned > 0 && tracked > OVERRUN_FACTOR * planned;
+      if (longer) add(g, 'overrun', t);
     }
   });
 
@@ -126,9 +131,9 @@ export function signalSummary(g) {
 
 /** Coverage note for timing: says plainly when there is too little to judge overruns. */
 export function coverageNote(g) {
-  if (g.overrunShown) return `${g.timed} of ${g.done} finished tasks were timed.`;
+  if (g.overrunShown) return `${g.timed} of ${g.done} finished tasks were timed or rated for length.`;
   if (!g.done) return 'Nothing finished here in this period.';
-  return `${g.timed} of ${g.done} finished tasks were timed: too few to say whether things take longer than planned.`;
+  return `${g.timed} of ${g.done} finished tasks were timed or rated for length: too few to say whether things take longer than planned.`;
 }
 
 /** Signal total for one area, for a later check against the baseline taken when a response opened. */

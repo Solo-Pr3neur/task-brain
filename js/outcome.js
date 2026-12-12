@@ -8,6 +8,13 @@ import { state, esc, newTask } from './state.js';
 import { deps } from './deps.js';
 import { act } from './actions.js';
 
+/** How long it took against plan, in the owner's own words (feeds Develop's "took longer" signal). */
+export const LENGTHS = [
+  { id: 'shorter', label: 'Shorter' },
+  { id: 'planned', label: 'As planned' },
+  { id: 'longer', label: 'Longer' },
+];
+
 export const RESULTS = [
   { id: 'planned', label: 'Done as planned' },
   { id: 'partial', label: 'Partly' },
@@ -55,11 +62,14 @@ export function blockerCandidates(t) {
 }
 
 /** Save the outcome and create follow-ups (they wait on the task, so the link is kept). */
-export function recordOutcome(id, { result = null, note = '', followUps = [] } = {}) {
+export function recordOutcome(id, { result = null, note = '', followUps = [], length = null } = {}) {
   const t = byId(id);
   if (!t) return [];
   const cleanNote = String(note || '').trim();
-  if (result || cleanNote) t.outcome = { result: RESULTS.some(r => r.id === result) ? result : null, note: cleanNote };
+  const len = LENGTHS.some(l => l.id === length) ? length : null;
+  if (result || cleanNote || len) {
+    t.outcome = { result: RESULTS.some(r => r.id === result) ? result : null, note: cleanNote, ...(len ? { length: len } : {}) };
+  }
   return followUps.map(n => String(n || '').trim()).filter(Boolean).map(name => {
     const f = newTask(name, {
       domain: t.domain, project: t.project || null, projectId: t.projectId || null,
@@ -77,13 +87,18 @@ let draft = null;
 export function openOutcome(id) {
   const t = byId(id);
   if (!t) return;
-  draft = { id, result: (t.outcome && t.outcome.result) || null };
+  draft = { id, result: (t.outcome && t.outcome.result) || null, length: (t.outcome && t.outcome.length) || null };
   renderOutcomeSheet();
 }
 
 export function setOutcomeResult(r) {
   if (draft) draft.result = r;
   document.querySelectorAll('#outcome-sheet [data-result]').forEach(b => b.classList.toggle('primary', b.dataset.result === r));
+}
+
+export function setOutcomeLength(l) {
+  if (draft) draft.length = draft.length === l ? null : l;
+  document.querySelectorAll('#outcome-sheet [data-length]').forEach(b => b.classList.toggle('primary', !!draft && b.dataset.length === draft.length));
 }
 
 export function addOutcomeFollowUp() {
@@ -106,7 +121,7 @@ export function saveOutcome() {
   if (!draft) return;
   const note = document.getElementById('oc-note')?.value || '';
   const followUps = [...document.querySelectorAll('#outcome-sheet .oc-followup')].map(i => i.value);
-  recordOutcome(draft.id, { result: draft.result, note, followUps });
+  recordOutcome(draft.id, { result: draft.result, note, followUps, length: draft.length });
   closeOutcome();
   deps.save();
   deps.renderDashboard();
@@ -133,6 +148,11 @@ function renderOutcomeSheet() {
       <div class="plan-field">Result
         <div class="oc-results">${RESULTS.map(r =>
           `<button type="button" class="btn ${draft.result === r.id ? 'primary' : ''}" data-result="${r.id}" ${act('setOutcomeResult', r.id)}>${esc(r.label)}</button>`).join('')}
+        </div>
+      </div>
+      <div class="plan-field">Took${t.duration ? ` (planned ${esc(String(t.duration))} min)` : ''}
+        <div class="oc-results">${LENGTHS.map(l =>
+          `<button type="button" class="btn ${draft.length === l.id ? 'primary' : ''}" data-length="${l.id}" ${act('setOutcomeLength', l.id)}>${esc(l.label)}</button>`).join('')}
         </div>
       </div>
       <label class="plan-field">Outcome

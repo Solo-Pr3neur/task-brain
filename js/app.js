@@ -28,6 +28,7 @@ import * as agentUi from './agent-ui.js';
 import * as defer from './defer.js';
 import { planRecovery, skipRecovery } from './recovery.js';
 import * as outcome from './outcome.js';
+import * as dojo from './dojo.js';
 import { openDelegatedPanel, setBoardView } from './needs-you.js';
 import * as develop from './develop.js';
 
@@ -43,6 +44,9 @@ deps.ghConnected = ghConnected;
 deps.ghPush = ghPush;
 deps.weekLnoStats = dashboard.weekLnoStats;
 deps.renderDevelop = develop.renderDevelop;
+deps.afterPush = () => dojo.exportDojoOrders();
+deps.dojoOwnsReviews = dojo.dojoOwnsReviews;
+deps.refreshDojoProgress = dojo.refreshDojoProgress;
 
 // Late-bound hooks that state.js, dashboard.js and dashboard-edit.js look up on window to avoid import
 // cycles. They are called from code, never from markup.
@@ -105,6 +109,7 @@ markClean(getPersistPayload());
 ensureTimerTick();
 startNextUpTicker();
 agentUi.loadCachedAgentResults();
+dojo.loadCachedDojoProgress();
 agentUi.startAgentResultsTicker();
 switchPhase('plan');
 refreshSyncForm();
@@ -112,6 +117,9 @@ refreshSyncForm();
 // Pull remote BEFORE learn-block seeding / auto-push, so phone and desktop share one source of truth.
 bootSync().finally(() => {
   (appState.skills || []).filter(s => s.quadrant === 'schedule').forEach(ensureWeeklyLearnBlock);
-  if (develop.ensureReflectionTask()) save();
+  const reflection = develop.ensureReflectionTask();
+  // Each open training gets this week's Learn blocks (dojo/orders.json follows after the save).
+  if (develop.ensureTrainBlocks() || reflection) save();
+  dojo.refreshDojoProgress(true);
   agentUi.refreshAgentResults(true);
 });

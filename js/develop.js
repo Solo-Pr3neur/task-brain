@@ -15,6 +15,7 @@ import { state, esc, newTask, formatYmd, parseYmd, addDaysLocal, allProjects } f
 import { deps } from './deps.js';
 import { act, actOn } from './actions.js';
 import { computeSignals, signalSummary, coverageNote, areaKey, areaTotal, SIGNAL_LABELS } from './develop-signals.js';
+import { isTaskDay } from './blocks.js';
 
 export const LENSES = {
   capability: { label: 'Capability', hint: 'Knowing how: knowledge, skill, practice.', example: 'I froze on a graph problem I could not solve.' },
@@ -39,8 +40,10 @@ export const RESPONSE_TYPES = {
 const TYPE_ORDER = Object.keys(RESPONSE_TYPES);
 /** Training orders open at once (Dojo). */
 export const MAX_TRAIN = 3;
-/** Slice 1: Dojo is not built yet, so training responses wait. */
-export const TRAIN_ENABLED = false;
+/** Training responses: Learn blocks in Shijin plus an order in dojo/orders.json (js/dojo.js). */
+export const TRAIN_ENABLED = true;
+export const TRACKS = { knowledge: 'Knowledge', dev: 'Dev', business: 'Business' };
+export const DEFAULT_SESSIONS = 2;
 export const CHECK_AFTER_DAYS = 28;
 
 export const DEFAULT_SETTINGS = {
@@ -93,7 +96,11 @@ export function normalizeResponse(r) {
     hypothesisId: str(r.hypothesisId),
     type: r.type,
     text: str(r.text),
-    ...(r.type === 'train' ? { track: ['knowledge', 'dev', 'business'].includes(r.track) ? r.track : 'knowledge', weeklyMinutes: Math.max(0, Number(r.weeklyMinutes) || 0) } : {}),
+    ...(r.type === 'train' ? {
+      track: Object.keys(TRACKS).includes(r.track) ? r.track : 'knowledge',
+      weeklyMinutes: Math.max(0, Math.round(Number(r.weeklyMinutes) || 0)),
+      sessions: Math.min(7, Math.max(1, Math.round(Number(r.sessions) || DEFAULT_SESSIONS))),
+    } : {}),
     ...(r.who ? { who: str(r.who) } : {}),
     taskIds: Array.isArray(r.taskIds) ? r.taskIds.map(String) : [],
     success: {
@@ -256,9 +263,9 @@ function evidenceTaskIds(h) {
  *   delegate → a hand-over task; with `who`, open evidence tasks get that person as delegate
  *   recover  → open evidence tasks get their break planned (js/recovery.js)
  *   monitor  → nothing but the check date
- *   train    → Dojo order (not yet: TRAIN_ENABLED)
+ *   train    → Learn blocks each week (ensureTrainBlocks) and an order in dojo/orders.json (js/dojo.js)
  */
-export function addResponse(hid, { type, text = '', who = '', successText = '', checkAfter = null, signals = null } = {}) {
+export function addResponse(hid, { type, text = '', who = '', successText = '', checkAfter = null, signals = null, track = 'knowledge', weeklyMinutes = null, sessions = DEFAULT_SESSIONS } = {}) {
   ensureDevelop();
   const h = hyp(hid);
   const def = RESPONSE_TYPES[type];
@@ -268,6 +275,7 @@ export function addResponse(hid, { type, text = '', who = '', successText = '', 
   const sig = signals || computeSignals(state.tasks);
   const r = normalizeResponse({
     hypothesisId: h.id, type, text: str(text).trim(), who: str(who).trim(),
+    ...(type === 'train' ? { track, weeklyMinutes: weeklyMinutes ?? suggestedMinutes(track), sessions } : {}),
     success: { text: str(successText).trim(), areaKey: key, baseline: areaTotal(sig, key), checkAfter: checkAfter || formatYmd(addDaysLocal(new Date(), CHECK_AFTER_DAYS)) },
     status: 'open', openedAt: nowIso(),
   });
@@ -290,6 +298,7 @@ export function addResponse(hid, { type, text = '', who = '', successText = '', 
   }
   state.developResponses.push(r);
   if (h.status === 'open') setHypothesisStatus(h.id, 'confirmed');
+  if (type === 'train') ensureTrainBlocks();
   return r;
 }
 
@@ -298,8 +307,95 @@ export function setResponseStatus(rid, status) {
   if (!r || !['open', 'closed', 'dropped'].includes(status)) return r;
   r.status = status;
   if (status === 'open') delete r.closedAt;
-  else r.closedAt = nowIso();
+  else {
+    r.closedAt = nowIso();
+    // A training that ends takes its unfinished future Learn blocks with it; done ones stay as history.
+    if (r.type === 'train') {
+      const t0 = today();
+      const gone = new Set(state.tasks.filter(t => t.developResponseId === r.id && !t.done && t.date && t.date >= t0).map(t => t.id));
+      state.tasks = state.tasks.filter(t => !gone.has(t.id));
+      r.taskIds = r.taskIds.filter(x => !gone.has(x));
+    }
+  }
   return r;
+}
+
+// ---------- training budget and Learn blocks ----------
+
+/** Monday..Sunday of the week of ymd. */
+export function weekDays(ymd = today()) {
+  const d = parseYmd(ymd);
+  const mon = addDaysLocal(d, -((d.getDay() + 6) % 7));
+  return Array.from({ length: 7 }, (_, i) => formatYmd(addDaysLocal(mon, i)));
+}
+
+/** Minutes per track the owner set aside (weekly budget × split). */
+export function trackBudget(track) {
+  ensureDevelop();
+  const s = state.developSettings;
+  return Math.round(s.weeklyMinutes * (s.split[track] || 0) / 100);
+}
+
+/** Per track: budget, minutes planned by open training responses, minutes of Learn blocks done this week. */
+export function budgetUse(ymd = today()) {
+  ensureDevelop();
+  const days = new Set(weekDays(ymd));
+  const open = state.developResponses.filter(r => r.type === 'train' && r.status === 'open');
+  const trackOf = new Map(state.developResponses.filter(r => r.type === 'train').map(r => [r.id, r.track]));
+  return Object.keys(TRACKS).map(track => ({
+    track,
+    budget: trackBudget(track),
+    planned: open.filter(r => r.track === track).reduce((n, r) => n + r.weeklyMinutes, 0),
+    done: state.tasks.filter(t => t.done && t.developResponseId && trackOf.get(t.developResponseId) === track && days.has(t.date))
+      .reduce((n, t) => n + (Number(t.duration) || 0), 0),
+  }));
+}
+
+/** What is left of a track's budget, as a starting value for a new training (30 to 120 min). */
+export function suggestedMinutes(track) {
+  const u = budgetUse().find(x => x.track === track);
+  const left = u ? u.budget - u.planned : 0;
+  return Math.max(30, Math.min(120, Math.round(left / 15) * 15 || 30));
+}
+
+/**
+ * Each open training gets its sessions as Learn tasks in the week of ymd, on the days still ahead
+ * (work days first, one per day). They have no start time: the owner places them. Idempotent.
+ */
+export function ensureTrainBlocks(ymd = today()) {
+  ensureDevelop();
+  const days = weekDays(ymd);
+  const ahead = days.filter(d => d >= ymd);
+  let added = 0;
+  state.developResponses.filter(r => r.type === 'train' && r.status === 'open').forEach(r => {
+    const h = hyp(r.hypothesisId);
+    const mine = state.tasks.filter(t => t.developResponseId === r.id && days.includes(t.date));
+    const taken = new Set(mine.map(t => t.date));
+    const free = ahead.filter(d => !taken.has(d));
+    const work = free.filter(isTaskDay);
+    const pool = work.length >= r.sessions - mine.length ? work : free;
+    const missing = Math.min(Math.max(0, r.sessions - mine.length), pool.length);
+    const step = pool.length / Math.max(1, missing);
+    for (let i = 0; i < missing; i++) {
+      const date = pool[Math.floor(i * step)];
+      const t = newTask(`Learn: ${r.text || (h && h.text) || 'training'}`.slice(0, 140), {
+        projectId: (h && h.area.projectId) || 'personal', project: (h && h.area.projectId) || 'personal',
+        domain: (h && h.area.domain) || 'Personal', activity: 'learn', lane: 'learn', status: 'todo', lno: 'L',
+        date, duration: Math.max(15, Math.round(r.weeklyMinutes / r.sessions / 5) * 5),
+        developResponseId: r.id, note: `Training (${TRACKS[r.track]}) from Develop: ${h ? h.text : ''}`,
+      });
+      state.tasks.push(t);
+      r.taskIds.push(t.id);
+      added++;
+    }
+  });
+  return added;
+}
+
+export function setBudget({ weeklyMinutes, split } = {}) {
+  ensureDevelop();
+  state.developSettings = normalizeDevelopSettings({ ...state.developSettings, ...(weeklyMinutes != null ? { weeklyMinutes } : {}), ...(split ? { split } : {}) });
+  return state.developSettings;
 }
 
 /** Open responses whose check date has come. */
@@ -392,7 +488,12 @@ export function renderDevelop() {
   if (!main || !side) return;
   const signals = computeSignals(state.tasks);
   main.innerHTML = checksHTML() + reflectionHTML() + hypothesesHTML() + responsesHTML();
-  side.innerHTML = signalsHTML(signals) + leverageHTML() + legacyHTML();
+  // Dojo's progress is read lazily (throttled); render again only when it changed.
+  const before = state.dojoProgress && state.dojoProgress.updatedAt;
+  Promise.resolve(deps.refreshDojoProgress()).then(p => {
+    if ((p && p.updatedAt) !== before && document.getElementById('skills-panel')) renderDevelop();
+  }).catch(() => {});
+  side.innerHTML = budgetHTML() + signalsHTML(signals) + leverageHTML() + legacyHTML();
 }
 
 function checksHTML() {
@@ -477,11 +578,41 @@ function responsesHTML() {
       return `<li class="develop-response"><span><strong>${esc(RESPONSE_TYPES[r.type].label)}</strong>${r.text ? ` · ${esc(r.text)}` : ''}
           ${r.success.text ? `<span class="develop-sub">Better when: ${esc(r.success.text)}</span>` : ''}
           ${tasks.length ? `<span class="develop-sub">${tasks.map(t => `${t.done ? '✓ ' : ''}${esc(t.name)}`).join(' · ')}</span>` : ''}
+          ${r.type === 'train' ? `<span class="develop-sub">${esc(TRACKS[r.track])} · ${r.weeklyMinutes} min a week in ${r.sessions} session${r.sessions === 1 ? '' : 's'}${dojoLine(r)}</span>` : ''}
           <span class="develop-sub">Check on ${esc(shortDate(r.success.checkAfter))}</span></span>
         <span class="develop-row-actions">
           <button type="button" class="btn" ${act('developOpenCheck', r.id)}>Check now</button>
           <button type="button" class="btn" ${act('developSetResponse', r.id, 'dropped')}>Drop</button></span></li>`;
     }).join('')}</ul></section>`;
+}
+
+/** "· Dojo: 3 sessions, 90 min" from dojo/progress.json, when Dojo has logged anything for this order. */
+function dojoLine(r) {
+  const p = state.dojoProgress && state.dojoProgress.orders && state.dojoProgress.orders[r.id];
+  if (!p) return '';
+  const sessions = Array.isArray(p.sessions) ? p.sessions : [];
+  const mins = sessions.reduce((n, x) => n + (Number(x.minutes) || 0), 0);
+  return ` · Dojo: ${sessions.length} session${sessions.length === 1 ? '' : 's'}, ${mins} min${p.status ? ` (${p.status})` : ''}`;
+}
+
+function budgetHTML() {
+  const use = budgetUse();
+  const total = state.developSettings.weeklyMinutes;
+  const h = m => (m / 60).toFixed(m % 60 ? 1 : 0);
+  const anyTrain = state.developResponses.some(r => r.type === 'train' && r.status === 'open');
+  return `<section class="develop-card develop-budget">
+    <div class="develop-card-head"><h3>Training budget</h3>
+      <button type="button" class="btn develop-link" ${act('developOpenBudget')}>Edit</button></div>
+    <p class="develop-note">${h(total)} h a week. Only for gaps you judged to be capability.</p>
+    <ul class="develop-budget-rows">${use.map(u => {
+      const pct = u.budget ? Math.min(100, Math.round(u.planned / u.budget * 100)) : 0;
+      const over = u.planned > u.budget;
+      return `<li><span class="develop-budget-name">${esc(TRACKS[u.track])}</span>
+        <span class="meter ${over ? 'over' : ''}" role="img" aria-label="${u.planned} of ${u.budget} minutes planned"><i style="width:${pct}%"></i></span>
+        <span class="develop-sub">${u.planned} / ${u.budget} min planned · ${u.done} done this week</span></li>`;
+    }).join('')}</ul>
+    ${anyTrain ? '' : '<p class="develop-sub">Nothing planned. A training starts from a hypothesis: What would help? → Train it.</p>'}
+  </section>`;
 }
 
 function signalsHTML(signals) {
@@ -496,7 +627,7 @@ function signalsHTML(signals) {
         <button type="button" class="btn develop-link" ${act('developHypothesisFromSignal', g.key)}>+ Hypothesis</button>
       </li>`).join('')}</ul>`
       : '<p class="develop-note">No slips, repeat deferrals, failed or partial outcomes, or draining tasks in this period.</p>'}
-    <p class="develop-sub">Timed tasks: ${signals.totals.timed} of ${signals.totals.done} finished. Use the timer on a task to see whether things take longer than planned.</p>
+    <p class="develop-sub">Timed or rated for length: ${signals.totals.timed} of ${signals.totals.done} finished. The timer, or Shorter / As planned / Longer when you check off a bigger task, shows whether things take longer than planned.</p>
   </section>`;
 }
 
@@ -599,6 +730,7 @@ const SHEETS = {
     const trainFull = openTrainCount() >= MAX_TRAIN;
     const type = sheet.type;
     const needsText = type && type !== 'monitor' && type !== 'recover';
+    const track = sheet.track || 'knowledge';
     return head('What would help?')
       + `<p class="develop-note">${esc(h.text)}</p>
       <div class="develop-types">${types.map(t => {
@@ -606,10 +738,15 @@ const SHEETS = {
         const why = t === 'train' ? (!TRAIN_ENABLED ? ' · coming next' : trainFull ? ` · ${MAX_TRAIN} already open` : '') : '';
         return `<button type="button" class="btn ${type === t ? 'primary' : ''}" ${off ? 'disabled' : ''} ${act('developPickType', t)}>${esc(RESPONSE_TYPES[t].label)}${why}</button>`;
       }).join('')}</div>
-      ${needsText ? `<label class="plan-field">What exactly?<input type="text" id="dv-rtext" placeholder="${esc(RESPONSE_HINTS[type] || '')}" /></label>` : ''}
+      ${needsText ? `<label class="plan-field">What exactly?<input type="text" id="dv-rtext" value="${esc(sheet.rtext || '')}" placeholder="${esc(RESPONSE_HINTS[type] || '')}" /></label>` : ''}
       ${type === 'delegate' ? '<label class="plan-field">To whom? (optional: sets it on the open tasks in the evidence)<input type="text" id="dv-who" /></label>' : ''}
       ${type === 'recover' ? '<p class="develop-sub">Plans the break after each open task in the evidence.</p>' : ''}
-      ${type ? `<label class="plan-field">It is better when… (optional)<input type="text" id="dv-success" placeholder="e.g. Calls stop running over" /></label>
+      ${type === 'train' ? `<div class="plan-field">Track
+          <div class="develop-types">${Object.entries(TRACKS).map(([k, l]) => `<button type="button" class="btn ${track === k ? 'primary' : ''}" ${act('developPickTrack', k)}>${l}</button>`).join('')}</div></div>
+        <label class="plan-field">Minutes a week<input type="number" id="dv-minutes" min="15" step="15" inputmode="numeric" value="${suggestedMinutes(track)}" /></label>
+        <label class="plan-field">Sessions a week<input type="number" id="dv-sessions" min="1" max="7" inputmode="numeric" value="${sheet.sessions || DEFAULT_SESSIONS}" /></label>
+        <p class="develop-sub">Adds that many Learn tasks this week (you pick the times) and sends the order to Dojo. ${budgetLeftText(track)}</p>` : ''}
+      ${type ? `<label class="plan-field">It is better when… (optional)<input type="text" id="dv-success" value="${esc(sheet.success || '')}" placeholder="e.g. Calls stop running over" /></label>
         <label class="plan-field">Check on<input type="date" id="dv-check" value="${formatYmd(addDaysLocal(new Date(), CHECK_AFTER_DAYS))}" /></label>
         <div class="plan-step-actions"><button type="button" class="btn" ${act('developLensBack')}>Back</button>
           <button type="button" class="btn primary" ${act('developSaveResponse')}>Start</button></div>`
@@ -634,6 +771,23 @@ const SHEETS = {
         <button type="button" class="btn" ${act('developSaveCheck', 'drop')}>Try something else</button>
         <button type="button" class="btn primary" ${act('developSaveCheck', 'close')}>Done with it</button></div>`;
   },
+};
+
+function budgetLeftText(track) {
+  const u = budgetUse().find(x => x.track === track);
+  if (!u) return '';
+  const left = u.budget - u.planned;
+  return left > 0 ? `${left} min of the ${TRACKS[track]} budget left.` : `The ${TRACKS[track]} budget is used up; this goes over it.`;
+}
+
+SHEETS.budget = function budget() {
+  const s = state.developSettings;
+  const pct = k => `<label class="plan-field">${TRACKS[k]} %<input type="number" id="dv-split-${k}" min="0" max="100" inputmode="numeric" value="${s.split[k]}" /></label>`;
+  return head('Training budget')
+    + `<label class="plan-field">Hours a week<input type="number" id="dv-hours" min="0" step="0.5" inputmode="decimal" value="${s.weeklyMinutes / 60}" /></label>`
+    + Object.keys(TRACKS).map(pct).join('')
+    + '<p class="develop-sub">The split should add up to 100.</p>'
+    + `<div class="plan-step-actions"><button type="button" class="btn primary" ${act('developSaveBudget')}>Save</button></div>`;
 };
 
 const RESPONSE_HINTS = {
@@ -708,12 +862,32 @@ export function developLensNext() {
   renderSheet();
 }
 export function developLensBack() { sheet.step = 'lens'; sheet.type = null; renderSheet(); }
+export function developPickTrack(k) {
+  if (!TRACKS[k]) return;
+  // Re-rendering would drop what was typed: carry it over (minutes restart from the new track's budget).
+  Object.assign(sheet, { track: k, rtext: val('#dv-rtext'), success: val('#dv-success'), sessions: Number(val('#dv-sessions')) || null });
+  renderSheet();
+}
+export function developOpenBudget() { openSheet({ kind: 'budget' }); }
+export function developSaveBudget() {
+  const split = Object.fromEntries(Object.keys(TRACKS).map(k => [k, Number(val(`#dv-split-${k}`)) || 0]));
+  const sum = Object.values(split).reduce((a, b) => a + b, 0);
+  if (sum !== 100) {
+    const note = document.querySelector('#develop-sheet .develop-sub');
+    if (note) note.textContent = `The split adds up to ${sum}; make it 100.`;
+    return;
+  }
+  setBudget({ weeklyMinutes: Math.round((Number(val('#dv-hours')) || 0) * 60), split });
+  developCloseSheet();
+  commit();
+}
 export function developPickType(t) { sheet.type = t; renderSheet(); }
 export function developSaveResponse() {
   if (!sheet.type) return;
   const r = addResponse(sheet.hid, {
     type: sheet.type, text: val('#dv-rtext'), who: val('#dv-who'), successText: val('#dv-success'),
     checkAfter: val('#dv-check') || null,
+    ...(sheet.type === 'train' ? { track: sheet.track || 'knowledge', weeklyMinutes: Number(val('#dv-minutes')) || null, sessions: Number(val('#dv-sessions')) || DEFAULT_SESSIONS } : {}),
   });
   if (!r) return;
   developCloseSheet();
