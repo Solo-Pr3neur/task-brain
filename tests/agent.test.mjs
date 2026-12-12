@@ -98,29 +98,57 @@ test('prompt carries the brief, feedback, previous result and only the open plan
   }
 });
 
-/* ---------- the runner end to end, against a local repo and a stand-in claude ---------- */
+/* ---------- the runner end to end, against a local repo, a stand-in claude and a stand-in API ---------- */
 
-function setupRunner(t, fakeMode) {
+/**
+ * The "GitHub" side is a plain local repo. The runner only fetches from it; its API writes go
+ * through a fake Contents API that commits straight into that repo. Nothing is ever pushed.
+ */
+function setupRunner(t, fakeMode, { conflicts = 0 } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'tb-agent-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
-  const sh = (cwd, ...args) => execFileSync('git', args, { cwd, stdio: 'pipe' });
-  const remote = path.join(root, 'remote.git');
-  sh(root, 'init', '--bare', '-b', 'main', remote);
-  const seed = path.join(root, 'seed');
-  sh(root, 'clone', remote, seed);
-  fs.writeFileSync(path.join(seed, 'data.json'), JSON.stringify({
+  const sh = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd, stdio: 'pipe', encoding: 'utf8' }).trim();
+  const remote = path.join(root, 'remote');
+  fs.mkdirSync(remote);
+  sh(remote, 'init', '-q', '-b', 'main');
+  fs.writeFileSync(path.join(remote, 'data.json'), JSON.stringify({
     version: 12,
     tasks: [{ id: 'a', name: 'Research venues', assignee: 'ai', note: 'Three options in Utrecht' }],
     errands: [],
   }));
-  sh(seed, '-c', 'user.name=t', '-c', 'user.email=t@t', 'add', '.');
-  sh(seed, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-m', 'seed');
-  sh(seed, 'push', 'origin', 'main');
+  sh(remote, 'add', '.');
+  sh(remote, 'commit', '-q', '-m', 'seed');
   const home = path.join(root, 'agent');
   fs.mkdirSync(home);
-  sh(home, 'clone', remote, path.join(home, 'data-repo'));
-  sh(path.join(home, 'data-repo'), 'config', 'user.name', 'agent');
-  sh(path.join(home, 'data-repo'), 'config', 'user.email', 'agent@t');
+  sh(home, 'clone', '-q', remote, path.join(home, 'data-repo'));
+  // A local commit left over from the old git-push runner: the next tick must drop it.
+  const clone = path.join(home, 'data-repo');
+  fs.writeFileSync(path.join(clone, 'stray.txt'), 'old heartbeat\n');
+  sh(clone, 'add', '.');
+  sh(clone, 'commit', '-q', '-m', 'Assistant runner heartbeat');
+
+  let pendingConflicts = conflicts;
+  const writes = [];
+  const store = {
+    get(p) {
+      try { return { sha: sh(remote, 'rev-parse', `HEAD:${p}`) }; } catch (e) { return null; }
+    },
+    put({ path: p, content, message, sha }) {
+      const cur = this.get(p);
+      if (pendingConflicts > 0) { pendingConflicts--; const e = new Error('HTTP 409: conflict'); e.status = 409; throw e; }
+      if ((sha || null) !== (cur ? cur.sha : null)) {
+        const e = new Error('HTTP 409: sha does not match'); e.status = 409; throw e;
+      }
+      const file = path.join(remote, p);
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, content);
+      sh(remote, 'add', p);
+      sh(remote, 'commit', '-q', '-m', message);
+      writes.push(message);
+      return { sha: sh(remote, 'rev-parse', `HEAD:${p}`) };
+    },
+  };
+
   const fake = path.join(root, 'fake-claude.mjs');
   fs.writeFileSync(fake, `#!/usr/bin/env node
 const fs = require('node:fs');
@@ -135,19 +163,19 @@ if (${JSON.stringify(fakeMode)} === 'limit') {
   fs.chmodSync(fake, 0o755);
   const cfg = config({ TB_AGENT_HOME: home, TB_CLAUDE_BIN: fake });
   const remoteResults = () => {
-    const check = path.join(root, 'check');
-    fs.rmSync(check, { recursive: true, force: true });
-    sh(root, 'clone', '-q', remote, check);
-    const f = path.join(check, 'agent/results.json');
+    const f = path.join(remote, 'agent/results.json');
     return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : null;
   };
-  return { cfg, remoteResults };
+  const cloneHead = () => sh(clone, 'rev-parse', 'HEAD');
+  const remoteHead = () => sh(remote, 'rev-parse', 'HEAD');
+  return { cfg, store, writes, remoteResults, clone, cloneHead, remoteHead };
 }
 
-test('runner: runs a queued task once and pushes the result', async t => {
-  const { cfg, remoteResults } = setupRunner(t, 'ok');
-  const first = await tick(cfg, { now: SUN_0930 });
+test('runner: runs a queued task once and writes the result through the API', async t => {
+  const { cfg, store, writes, remoteResults, clone, cloneHead, remoteHead } = setupRunner(t, 'ok');
+  const first = await tick(cfg, { now: SUN_0930, store });
   assert.equal(first.ran, 1);
+  assert.ok(!fs.existsSync(path.join(clone, 'stray.txt')), 'the stuck local commit is dropped');
   const res = remoteResults();
   const run = res.runs[0];
   assert.equal(run.status, 'done');
@@ -156,13 +184,31 @@ test('runner: runs a queued task once and pushes the result', async t => {
   assert.equal(run.model, 'claude-sonnet-5-5');
   assert.deepEqual(run.files.map(f => f.name), ['venues.md']);
   assert.ok(res.runner.lastTickAt);
-  const second = await tick(cfg, { now: SUN_0930 });
+  assert.equal(writes.length, 1);
+  const second = await tick(cfg, { now: SUN_0930, store });
   assert.equal(second.ran, 0, 'the same request never runs twice');
+  assert.equal(cloneHead(), remoteHead(), 'the clone mirrors the remote and has no commits of its own');
+});
+
+test('runner: a stale sha is looked up again and the write retried', async t => {
+  const { cfg, store, writes, remoteResults } = setupRunner(t, 'ok', { conflicts: 1 });
+  const out = await tick(cfg, { now: SUN_0930, store });
+  assert.equal(out.ran, 1);
+  assert.equal(writes.length, 1);
+  assert.equal(remoteResults().runs[0].status, 'done');
+});
+
+test('runner: --no-push writes nothing to GitHub', async t => {
+  const { cfg, store, writes, remoteResults } = setupRunner(t, 'ok');
+  const out = await tick(cfg, { now: SUN_0930, store, push: false });
+  assert.equal(out.ran, 1);
+  assert.equal(writes.length, 0);
+  assert.equal(remoteResults(), null);
 });
 
 test('runner: a plan usage limit leaves the work queued and says so', async t => {
-  const { cfg, remoteResults } = setupRunner(t, 'limit');
-  const out = await tick(cfg, { now: SUN_0930 });
+  const { cfg, store, remoteResults } = setupRunner(t, 'limit');
+  const out = await tick(cfg, { now: SUN_0930, store });
   assert.equal(out.ran, 0);
   const res = remoteResults();
   assert.deepEqual(res.runs, []);
