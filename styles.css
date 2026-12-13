@@ -1254,6 +1254,11 @@ body.dashboard-active .header { margin-bottom: 0.75rem; padding-bottom: 0.65rem;
 .develop-note { font-size: 13px; color: var(--txt2); }
 .meter { height: 10px; border-radius: 999px; background: var(--surface); overflow: hidden; margin-bottom: 8px; }
 .meter i { display: block; height: 100%; background: var(--txt); border-radius: 999px; }
+.meter.over i { background: var(--accent); }
+.develop-budget-rows { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 10px; }
+.develop-budget-rows li { display: grid; gap: 4px; }
+.develop-budget-rows .meter { display: block; margin-bottom: 0; }
+.develop-budget-name { font-weight: 600; font-size: 13px; }
 .develop-list { list-style: none; display: flex; flex-direction: column; gap: 6px; }
 .develop-list li { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; }
 .develop-list li.done span { text-decoration: line-through; color: var(--txt3); }

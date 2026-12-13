@@ -100,7 +100,8 @@ export function removeSkill(id) {
 
 // Hook done toggle for learn reviews — called from state.toggleTaskDone via patch below
 export function onTaskDoneMaybeLearn(t, becameDone) {
-  if (becameDone && t.activity === 'learn' && !String(t.name).startsWith('Review:')) {
+  // Learning for a Dojo order: once Dojo keeps progress, spaced review is Dojo's job (js/dojo.js).
+  if (becameDone && t.activity === 'learn' && !String(t.name).startsWith('Review:') && !deps.dojoOwnsReviews(t)) {
     createLearnReviews(t);
   }
 }

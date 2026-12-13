@@ -277,6 +277,8 @@ export function ghPush(opts, attempt = 0) {
     // Edits made while this request was in flight are not in the file: stay dirty and send them next.
     if ((state.editGen || 0) === editGenAtSend) setDirty(false);
     else { clearTimeout(state.ghPushTimer); state.ghPushTimer = setTimeout(() => ghPush({ quiet: true }), 0); }
+    // Files that follow data.json (dojo/orders.json): written after it, never instead of it.
+    try { deps.afterPush(); } catch (e) { console.warn('after push', e); }
     if (merged) setSyncMsg('Merged changes from another device and saved.', 'ok');
     else if (!quiet) setSyncMsg('Saved to GitHub.', 'ok');
     refreshSyncStatus();
