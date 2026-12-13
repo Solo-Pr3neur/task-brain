@@ -4,8 +4,7 @@ import { deps } from './deps.js';
 import { renderPlan } from './plan.js';
 import { renderYear, ensureYearWeekMonday } from './year.js';
 import { renderDashboard } from './dashboard.js';
-import { renderSkillsPanel, renderDevelopSide } from './skills.js';
-import { weekLnoStats } from './dashboard.js';
+import { renderDevelop } from './develop.js';
 
 const PHASES = ['plan', 'dashboard', 'skills', 'year'];
 
@@ -40,8 +39,7 @@ export function switchPhase(phase) {
     renderDashboard();
   }
   if (phase === 'skills') {
-    renderSkillsPanel(document.getElementById('skills-panel'));
-    renderDevelopSide(document.getElementById('develop-side'), weekLnoStats());
+    renderDevelop();
   }
   if (phase === 'year') {
     ensureYearWeekMonday();

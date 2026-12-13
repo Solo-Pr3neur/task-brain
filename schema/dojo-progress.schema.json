@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rumi-shamz.github.io/task-brain/schema/dojo-progress.schema.json",
+  "title": "DojoProgress",
+  "description": "dojo/progress.json in the private data repo. Written only by Dojo; Shijin reads it (js/dojo.js). Once it exists, Dojo owns spaced review for order-linked learning and Shijin stops adding +1/+7/+30 reviews for it.",
+  "type": "object",
+  "required": ["version", "updatedAt", "orders"],
+  "additionalProperties": false,
+  "properties": {
+    "version": { "type": "integer", "const": 1 },
+    "updatedAt": { "type": "string", "format": "date-time" },
+    "orders": {
+      "type": "object",
+      "description": "Keyed by order id (the Develop response id in orders.json).",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["sessions"],
+        "additionalProperties": false,
+        "properties": {
+          "sessions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["date", "minutes"],
+              "additionalProperties": false,
+              "properties": {
+                "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+                "minutes": { "type": "integer", "minimum": 0 },
+                "taskId": { "type": "string", "description": "The Shijin Learn task it fulfilled, if any." },
+                "note": { "type": "string" }
+              }
+            }
+          },
+          "status": { "enum": ["practising", "done"] }
+        }
+      }
+    }
+  }
+}

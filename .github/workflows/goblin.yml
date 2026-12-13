@@ -1,15 +1,18 @@
 # pr-goblin runner: works open issues labelled `goblin` and opens a PR into
-# `main` for each. It never merges; tests.yml runs on its PRs and a human
-# reviews and merges them (merging to main deploys the site).
+# `staging` for each. It never merges; tests.yml runs on its PRs and a human
+# reviews and merges them. Changes reach main only through the promote PR.
 # Based on pr-goblin's examples/goblin.yml (release v0.1.0).
 #
-# Off until the repo variable GOBLIN_ENABLED is "true" (Settings → Secrets and
+# Scheduled workflows run from the default branch, so this starts only once it is on main,
+# and stays off until the repo variable GOBLIN_ENABLED is "true" (Settings → Secrets and
 # variables → Actions → Variables). Set it to anything else to stop all runs.
 #
-# Secrets:
-#   GOBLIN_GH_TOKEN          fine-grained PAT, this repo only: Contents, Issues,
-#                            Pull requests read/write. The built-in GITHUB_TOKEN is
-#                            refused on purpose: PRs it opens do not trigger tests.yml.
+# Credentials (repo or org level):
+#   vars.GOBLIN_APP_ID / secrets.GOBLIN_APP_PRIVATE_KEY
+#                            a GitHub App installed on this repo with Contents, Issues and
+#                            Pull requests read/write. Each run gets a one-hour token scoped
+#                            to this repo and those three permissions. The built-in GITHUB_TOKEN
+#                            is not used on purpose: PRs it opens do not trigger tests.yml.
 #   CLAUDE_CODE_OAUTH_TOKEN  the Claude subscription, from `claude setup-token`, or
 #   ANTHROPIC_API_KEY        a Console API key, billed per use.
 #   When both are set the subscription is used and the API key is kept from the agent.
@@ -32,7 +35,7 @@ concurrency:
   group: pr-goblin
   cancel-in-progress: false
 
-# The built-in token gets nothing it could write with; all writes use GOBLIN_GH_TOKEN.
+# The built-in token gets nothing it could write with; all writes use the App token.
 permissions:
   contents: read
 
@@ -42,13 +45,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - name: Check secrets
+      - name: Check credentials
         env:
-          HAS_GH_TOKEN: ${{ secrets.GOBLIN_GH_TOKEN != '' }}
+          HAS_APP: ${{ vars.GOBLIN_APP_ID != '' && secrets.GOBLIN_APP_PRIVATE_KEY != '' }}
           HAS_AGENT_KEY: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' || secrets.ANTHROPIC_API_KEY != '' }}
         run: |
-          if [ "$HAS_GH_TOKEN" != "true" ]; then
-            echo "::error::Set the GOBLIN_GH_TOKEN secret first. The built-in GITHUB_TOKEN is not used."
+          if [ "$HAS_APP" != "true" ]; then
+            echo "::error::Set vars.GOBLIN_APP_ID and secrets.GOBLIN_APP_PRIVATE_KEY first. The built-in GITHUB_TOKEN is not used."
             exit 1
           fi
           if [ "$HAS_AGENT_KEY" != "true" ]; then
@@ -56,9 +59,20 @@ jobs:
             exit 1
           fi
 
+      - name: App token (this repo only, one hour)
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ vars.GOBLIN_APP_ID }}
+          private-key: ${{ secrets.GOBLIN_APP_PRIVATE_KEY }}
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: write
+          permission-issues: write
+          permission-pull-requests: write
+
       - name: Only work issues opened by allowed authors
         env:
-          GH_TOKEN: ${{ secrets.GOBLIN_GH_TOKEN }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
           REPO: ${{ github.repository }}
           AUTHORS: ${{ vars.GOBLIN_AUTHORS || github.repository_owner }}
         run: |
@@ -74,17 +88,17 @@ jobs:
           done
 
       - name: Get pr-goblin
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          repository: Rumi-Shamz/pr-goblin
+          repository: Solo-Pr3neur/pr-goblin
           # Pinned to release v0.1.0. Upgrade on purpose, never to main.
           ref: b64685e588ab8613330e25c3da25bf9432dd63a6
           path: pr-goblin
           persist-credentials: false
 
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '22'
 
@@ -95,26 +109,26 @@ jobs:
 
       - name: Git identity for the agent's commits
         run: |
-          # Commit as the token's owner (id-prefixed noreply address). A made-up
-          # pr-goblin@users.noreply.github.com belongs to whichever account has that login.
-          owner=$(gh api user -q '"\(.id) \(.login)"')
-          read -r id login <<<"$owner"
-          git config --global user.name "$login"
-          git config --global user.email "$id+$login@users.noreply.github.com"
+          # Commit as the App's bot account (id-prefixed noreply address), so commits are
+          # attributed to it. A made-up address belongs to whichever account owns that login.
+          id=$(gh api "users/${APP_SLUG}%5Bbot%5D" -q .id)
+          git config --global user.name "${APP_SLUG}[bot]"
+          git config --global user.email "${id}+${APP_SLUG}[bot]@users.noreply.github.com"
           gh auth setup-git
         env:
-          GH_TOKEN: ${{ secrets.GOBLIN_GH_TOKEN }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
 
       - name: Work the queue
         run: bun pr-goblin/runner/src/cli/app.ts once --timeout 50
         env:
-          GH_TOKEN: ${{ secrets.GOBLIN_GH_TOKEN }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           # Passed only when there is no subscription token, so usage is never billed to the key by surprise.
           ANTHROPIC_API_KEY: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN == '' && secrets.ANTHROPIC_API_KEY || '' }}
           GOBLIN_AUTH: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' && 'subscription' || 'api-key' }}
           GOBLIN_SOURCE: github
           GOBLIN_REPO: ${{ github.repository }}
-          GOBLIN_BASE_BRANCH: main
+          GOBLIN_BASE_BRANCH: staging
           GOBLIN_AGENT: claude
           GOBLIN_MAX_CONCURRENT: '1'

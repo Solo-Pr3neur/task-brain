@@ -13,7 +13,7 @@ const ctx = {
 
 test('the report opens a new issue on the public repo with the goblin label and the context', () => {
   const url = new URL(buildReportUrl(ctx));
-  assert.equal(url.origin + url.pathname, 'https://github.com/Rumi-Shamz/task-brain/issues/new');
+  assert.equal(url.origin + url.pathname, 'https://github.com/Solo-Pr3neur/task-brain/issues/new');
   assert.equal(url.searchParams.get('labels'), 'goblin');
   assert.equal(url.searchParams.get('title'), '[Act › Day] ');
   const body = url.searchParams.get('body');

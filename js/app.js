@@ -14,7 +14,7 @@ import { registerActions } from './actions.js';
 import { ensureProjectsMigrated, mergeProjects } from './projects.js';
 import { applyGroupSchedule, ensureGroups } from './groups.js';
 import {
-  ensureSkills, addSkillFromForm, addSkillFromFormSubmit, renderSkillsPanel, onTaskDoneMaybeLearn, removeSkill,
+  ensureSkills, onTaskDoneMaybeLearn, removeSkill,
   ensureWeeklyLearnBlock,
 } from './skills.js';
 import {
@@ -30,7 +30,9 @@ import * as agentUi from './agent-ui.js';
 import * as defer from './defer.js';
 import { planRecovery, skipRecovery } from './recovery.js';
 import * as outcome from './outcome.js';
+import * as dojo from './dojo.js';
 import { openDelegatedPanel, setBoardView } from './needs-you.js';
+import * as develop from './develop.js';
 
 deps.save = save;
 deps.render = render;
@@ -42,17 +44,25 @@ deps.renderDayCalendar = dashboard.renderDayCalendar;
 deps.renderProjectBoard = dashboard.renderProjectBoard;
 deps.ghConnected = ghConnected;
 deps.ghPush = ghPush;
+deps.weekLnoStats = dashboard.weekLnoStats;
+deps.renderDevelop = develop.renderDevelop;
+deps.afterPush = () => dojo.exportDojoOrders();
+deps.dojoOwnsReviews = dojo.dojoOwnsReviews;
+deps.refreshDojoProgress = dojo.refreshDojoProgress;
 
 // Late-bound hooks that state.js, dashboard.js and dashboard-edit.js look up on window to avoid import
 // cycles. They are called from code, never from markup.
 window.deps = deps;
 window.deriveActivityRules = deriveActivityRules;
-window.onTaskDoneMaybeOutcome = t => { if (outcome.needsOutcome(t)) outcome.openOutcome(t.id); };
+window.onTaskDoneMaybeOutcome = t => {
+  if (develop.onReflectionTaskDone(t)) return;
+  if (outcome.needsOutcome(t)) outcome.openOutcome(t.id);
+};
 window.onTaskDoneMaybeLearn = onTaskDoneMaybeLearn;
 window.renderSomedayPanel = renderSomedayPanel;
 
 // Everything markup can ask for (data-click="name" and friends, see actions.js).
-registerActions(plan, year, dashboard, agentUi, defer, outcome, {
+registerActions(plan, year, dashboard, agentUi, defer, outcome, develop, {
   openDelegatedPanel, setBoardView, planRecovery, skipRecovery,
   switchPhase,
   clearAll,
@@ -72,10 +82,7 @@ registerActions(plan, year, dashboard, agentUi, defer, outcome, {
   ghPush: () => { clearTimeout(state.ghPushTimer); return ghPush({ quiet: false }); },
   ghDisconnect,
   toggleSyncPanel,
-  addSkillFromForm,
-  addSkillFromFormSubmit,
   removeSkill,
-  renderSkillsPanel,
   somedayDelegate,
   somedayConvert,
   somedayDelete,
@@ -104,6 +111,7 @@ markClean(getPersistPayload());
 ensureTimerTick();
 startNextUpTicker();
 agentUi.loadCachedAgentResults();
+dojo.loadCachedDojoProgress();
 agentUi.startAgentResultsTicker();
 switchPhase('plan');
 refreshSyncForm();
@@ -112,5 +120,9 @@ initBugReport();
 // Pull remote BEFORE learn-block seeding / auto-push, so phone and desktop share one source of truth.
 bootSync().finally(() => {
   (appState.skills || []).filter(s => s.quadrant === 'schedule').forEach(ensureWeeklyLearnBlock);
+  const reflection = develop.ensureReflectionTask();
+  // Each open training gets this week's Learn blocks (dojo/orders.json follows after the save).
+  if (develop.ensureTrainBlocks() || reflection) save();
+  dojo.refreshDojoProgress(true);
   agentUi.refreshAgentResults(true);
 });

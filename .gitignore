@@ -4,6 +4,6 @@
 *.csv
 # Personal payload lives in private repo task-brain-data only
 /data.json
-# Supabase CLI local state (project ref, pooler URL)
+# Supabase CLI local state (Supabase is not used; kept so a local CLI run can't leak a project ref again)
 supabase/.temp/
 .playwright-mcp/

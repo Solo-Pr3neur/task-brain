@@ -1,3 +1,8 @@
+---
+type: reference
+title: Week plan CSV rules for the planning assistant
+updated: 2026-10-29
+---
 # Week plan CSV: rules for the planning assistant
 
 Produce one CSV with exactly this header row, in this order:

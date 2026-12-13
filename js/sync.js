@@ -4,7 +4,6 @@ import { deps } from './deps.js';
 import { mergePayloads, isDirty, setDirty } from './merge.js';
 
 /* ---------- GitHub data.json sync (bar-shifts pattern) ---------- */
-// BACKLOG: Supabase auth + per-user private sync when opening to other users.
 export const DATA_PATH = 'data.json';
 export const LS_GH_TOKEN = 'tb-gh-token';
 export const LS_GH_OWNER = 'tb-gh-owner';
@@ -278,6 +277,8 @@ export function ghPush(opts, attempt = 0) {
     // Edits made while this request was in flight are not in the file: stay dirty and send them next.
     if ((state.editGen || 0) === editGenAtSend) setDirty(false);
     else { clearTimeout(state.ghPushTimer); state.ghPushTimer = setTimeout(() => ghPush({ quiet: true }), 0); }
+    // Files that follow data.json (dojo/orders.json): written after it, never instead of it.
+    try { deps.afterPush(); } catch (e) { console.warn('after push', e); }
     if (merged) setSyncMsg('Merged changes from another device and saved.', 'ok');
     else if (!quiet) setSyncMsg('Saved to GitHub.', 'ok');
     refreshSyncStatus();

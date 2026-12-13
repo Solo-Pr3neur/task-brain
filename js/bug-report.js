@@ -6,7 +6,7 @@
 // The `goblin` label in the URL is applied only when the reporter has triage rights on the repo (the
 // owner). For anyone else GitHub drops it, so a stranger's report never reaches the pr-goblin runner.
 
-export const REPORT_REPO = 'Rumi-Shamz/task-brain';
+export const REPORT_REPO = 'Solo-Pr3neur/task-brain';
 export const REPORT_LABEL = 'goblin';
 
 const MAX_ERRORS = 8;

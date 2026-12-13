@@ -2,17 +2,19 @@
 /**
  * Desktop runner for assistant work. A systemd user timer runs it every few minutes
  * (scripts/agent-runner/install.sh). Each tick:
- *   1. pull the private data repo (a local clone; uses the desktop's `gh` login)
+ *   1. refresh a read-only clone of the private data repo (fetch + reset; uses the desktop's `gh` login)
  *   2. find due work: open tasks assigned to the assistant, errands whose time has come
  *   3. run each one in its own folder with the chosen worker (Claude Code or Ollama)
- *   4. write the outcome to agent/results.json, commit, push
+ *   4. write the outcome to agent/results.json through the GitHub Contents API (`gh api`), the same way
+ *      the app writes data.json. The runner never pushes with git, so the clone has no local commits.
  * The app reads agent/results.json and shows the results; the runner never edits data.json.
  *
  * Usage:
  *   node scripts/agent_runner.mjs              one tick
  *   node scripts/agent_runner.mjs --dry-run    show what is due, run nothing
  *   node scripts/agent_runner.mjs --status     runner state and recent runs
- *   node scripts/agent_runner.mjs --no-push    run, but keep results local (testing)
+ *   node scripts/agent_runner.mjs --no-push    run, but keep results in the clone only (testing; the next
+ *                                              tick resets the clone and drops them)
  *
  * Settings (environment, or ~/.config/task-brain-agent/env for the service):
  *   TB_DATA_REPO      owner/repo of the private data repo   (Rumi-Shamz/task-brain-data)
@@ -71,15 +73,25 @@ function acquireLock(cfg) {
   return () => { try { fs.unlinkSync(lock); } catch (e) {} };
 }
 
+/**
+ * The clone only mirrors GitHub: every tick resets it to the remote default branch. Results are
+ * written through the API (publishResults), so there is never a local commit to keep.
+ */
 function syncRepo(cfg) {
   if (!fs.existsSync(path.join(cfg.repoDir, '.git'))) {
     log(`cloning ${cfg.dataRepo} → ${cfg.repoDir}`);
     fs.mkdirSync(path.dirname(cfg.repoDir), { recursive: true });
     execFileSync('gh', ['repo', 'clone', cfg.dataRepo, cfg.repoDir], { stdio: 'inherit' });
-    git(cfg.repoDir, 'config', 'user.name', 'task-brain-agent');
-    git(cfg.repoDir, 'config', 'user.email', 'task-brain-agent@users.noreply.github.com');
   }
-  git(cfg.repoDir, 'pull', '--rebase', '--autostash', '--quiet');
+  git(cfg.repoDir, 'fetch', '--quiet', 'origin');
+  let upstream = 'origin/main';
+  try { upstream = git(cfg.repoDir, 'rev-parse', '--abbrev-ref', 'origin/HEAD'); } catch (e) { /* no origin/HEAD: assume main */ }
+  git(cfg.repoDir, 'reset', '--quiet', '--hard', upstream);
+}
+
+/** Blob sha of agent/results.json at the clone's HEAD (what GitHub has), or null if it is not there yet. */
+function headSha(cfg) {
+  try { return git(cfg.repoDir, 'rev-parse', `HEAD:${RESULTS_PATH}`); } catch (e) { return null; }
 }
 
 function readJson(file, fallback) {
@@ -92,19 +104,62 @@ function writeResults(cfg, results) {
   fs.writeFileSync(file, JSON.stringify(results, null, 2) + '\n');
 }
 
-function commitAndPush(cfg, message, push) {
-  git(cfg.repoDir, 'add', RESULTS_PATH);
-  try { git(cfg.repoDir, 'diff', '--cached', '--quiet'); return; } catch (e) { /* there are changes */ }
-  git(cfg.repoDir, 'commit', '--quiet', '-m', message);
-  if (!push) return;
-  // The app may save data.json between our pull and push. Different files, so a rebase is clean.
+/**
+ * Writes files in the data repo through the GitHub Contents API with the desktop's `gh` login.
+ * get(path) → { sha } | null;  put({ path, content, message, sha }) → { sha }.
+ * Errors carry `status` (the HTTP code) so publishResults can tell a stale sha from a real failure.
+ */
+export function ghContents(repo) {
+  const api = (args, input) => {
+    try {
+      return JSON.parse(execFileSync('gh', ['api', ...args], {
+        encoding: 'utf8', input, stdio: ['pipe', 'pipe', 'pipe'], maxBuffer: 64 * 1024 * 1024,
+      }) || 'null');
+    } catch (e) {
+      const text = String(e.stderr || e.message || '');
+      const m = text.match(/HTTP (\d{3})/);
+      const err = new Error(`gh api ${args[args.length - 1]}: ${text.trim().split('\n').pop()}`);
+      err.status = m ? Number(m[1]) : null;
+      throw err;
+    }
+  };
+  const url = p => `repos/${repo}/contents/${p}`;
+  return {
+    get(p) {
+      try { return { sha: api([url(p)]).sha }; } catch (e) { if (e.status === 404) return null; throw e; }
+    },
+    put({ path: p, content, message, sha }) {
+      const body = {
+        message, content: Buffer.from(content, 'utf8').toString('base64'),
+        committer: { name: 'task-brain-agent', email: 'task-brain-agent@users.noreply.github.com' },
+        ...(sha ? { sha } : {}),
+      };
+      const res = api(['-X', 'PUT', url(p), '--input', '-'], JSON.stringify(body));
+      return { sha: res && res.content && res.content.sha };
+    },
+  };
+}
+
+/**
+ * One API write of agent/results.json. The runner is its only writer, so a 409/422 means our sha is
+ * stale (e.g. an earlier tick's write the clone has not fetched): look the current sha up and retry.
+ */
+export function publishResults(store, state, content, message) {
+  if (content === state.content) return false;
   for (let attempt = 1; attempt <= 3; attempt++) {
-    try { git(cfg.repoDir, 'push', '--quiet'); return; } catch (e) {
-      log(`push rejected (attempt ${attempt}), rebasing`);
-      git(cfg.repoDir, 'pull', '--rebase', '--autostash', '--quiet');
+    try {
+      const res = store.put({ path: RESULTS_PATH, content, message, sha: state.sha });
+      state.sha = res.sha || null;
+      state.content = content;
+      return true;
+    } catch (e) {
+      if (e.status !== 409 && e.status !== 422) throw e;
+      log(`results.json changed on GitHub (attempt ${attempt}), reading its current version`);
+      const cur = store.get(RESULTS_PATH);
+      state.sha = cur ? cur.sha : null;
     }
   }
-  throw new Error('could not push agent/results.json after 3 attempts');
+  throw new Error('could not write agent/results.json after 3 attempts');
 }
 
 function collectFiles(dir) {
@@ -167,7 +222,7 @@ async function runOne(cfg, item, payload, results) {
   return { run };
 }
 
-export async function tick(cfg, { dryRun = false, push = true, now = new Date() } = {}) {
+export async function tick(cfg, { dryRun = false, push = true, now = new Date(), store = null } = {}) {
   syncRepo(cfg);
   const payload = readJson(path.join(cfg.repoDir, 'data.json'), null);
   if (!payload) { log('no data.json in the data repo yet'); return { ran: 0 }; }
@@ -183,13 +238,19 @@ export async function tick(cfg, { dryRun = false, push = true, now = new Date() 
   const blocked = new Set();
   let ran = 0;
   let dirty = false;
+  const resultsFile = path.join(cfg.repoDir, RESULTS_PATH);
+  const published = {
+    sha: headSha(cfg),
+    content: fs.existsSync(resultsFile) ? fs.readFileSync(resultsFile, 'utf8') : null,
+  };
+  const contents = store || ghContents(cfg.dataRepo);
   const save = message => {
     results.runner = {
       ...runner, waiting, host: os.hostname(), lastTickAt: new Date().toISOString(),
       claudeModel: cfg.claudeModel, ollamaModel: cfg.ollamaModel,
     };
     writeResults(cfg, results);
-    commitAndPush(cfg, message, push);
+    if (push) publishResults(contents, published, fs.readFileSync(resultsFile, 'utf8'), message);
     dirty = false;
   };
   for (const item of due) {
