@@ -87,8 +87,9 @@ Model: `ANTHROPIC_API_KEY` (default `claude-opus-5-5`), or a local model with `L
 
 The live app (GitHub Pages) only changes when a PR merges to `main`. To try changes first:
 
-- **On any device:** open the staging preview, https://task-brain-git-staging-rumi-shamzs-projects.vercel.app (the `staging` branch, kept at the newest unmerged work). Vercel previews ask for a Vercel login once per browser.
+- **On any device:** open the staging preview, https://task-brain-pi.vercel.app (the `staging` branch, kept at the newest unmerged work). Vercel previews ask for a Vercel login once per browser.
 - **Your data in a preview:** the app picks its data repo from the address. The published site (`shijin.anastasov.eu`) syncs the real `task-brain-data`; staging, Vercel previews and localhost sync `task-brain-data-staging`, and refuse the real repo even if you type it. Test imports and new data versions there; nothing reaches the real data. Your token needs access to both repos.
+- **Start a test round clean:** `node scripts/reset_staging.mjs --prod <owner>/task-brain-data --staging <owner>/task-brain-data-staging` shows what it would change; add `--apply` to copy `data.json` from production into staging and empty `agent/results.json` there (your `gh` login; it never writes the production repo). Then **pull on each staging device before editing**: unsaved local edits would merge the old records back.
 - **Weekly extraction:** it runs on your computer, not in the app. `LLM_PROVIDER=ollama node scripts/extract_week.mjs transcript.txt --week 2026-W42 --out out/` (or with `ANTHROPIC_API_KEY`) writes `out/week-2026-W42.json`; import it on **Organize** and check the import report and **Import accuracy**. `--prebrief-only --data data.json` writes the prebrief without a model. The GitHub Action can only be started once its workflow is on `main`.
 
 ## Bug reports (pr-goblin)
