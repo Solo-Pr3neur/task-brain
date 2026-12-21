@@ -122,7 +122,7 @@ function normalizePressure(raw) {
 
 /** Fields compared against the imported copy: a difference means the import needed a hand fix. */
 const SIZE_WORDS = { simple: 'simple', small: 'simple', mid: 'mid', middle: 'mid', medium: 'mid', complex: 'complex', large: 'complex' };
-const LNO_WORDS = { l: 'L', leverage: 'L', n: 'N', neutral: 'N', o: 'O', optional: 'O' };
+const LNO_WORDS = { l: 'L', leverage: 'L', n: 'N', neutral: 'N', o: 'O', overhead: 'O', optional: 'O' };
 const HHMM_RE = /^([01]?\d|2[0-3])[:.]([0-5]\d)$/;
 
 /** Who does it: empty/me → me, assistant/claude → Claude, local/ollama → local model, anything else → that person. */
@@ -246,7 +246,7 @@ export function validateAndBuildItems(items, opts = {}) {
     if (activityRaw && activity !== activityRaw) warnings.push(`activity "${item.activity}" is not research|communicate|act|learn → act`);
     const lnoRaw = String(item.lno || '').trim().toLowerCase();
     const lno = LNO_WORDS[lnoRaw] || null;
-    if (lnoRaw && !lno) warnings.push(`importance "${item.lno}" is not L, N or O (Leverage, Neutral, Optional), left empty`);
+    if (lnoRaw && !lno) warnings.push(`importance "${item.lno}" is not L, N or O (Leverage, Neutral, Overhead), left empty`);
     const who = item.who != null && item.who !== ''
       ? parseWho(item.who)
       : { assignee: item.assignee, delegateTo: String(item.delegateTo || '').trim() };
