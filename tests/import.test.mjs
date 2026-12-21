@@ -92,3 +92,10 @@ test('parent column makes subtasks, also when the parent was imported before', (
   assert.ok(rows.some(r => /parent "Nothing like this" not found/.test(r.message)));
   assert.ok(!('_parentName' in review) && !('_row' in review));
 });
+
+test('importance words: overhead, and the older word optional, both mean O', () => {
+  const CSV = ['Key word,Domain,LNO', 'File receipts,Personal,overhead', 'Tidy inbox,Personal,Optional', 'Pay invoice,Personal,O'].join('\n');
+  const { tasks, rows } = I.validateAndBuildItems(I.csvRowsToItems(I.parseCsvText(CSV)), { monday: new Date(2026, 11, 21) });
+  assert.deepEqual(tasks.map(t => t.lno), ['O', 'O', 'O']);
+  assert.ok(!rows.some(r => /importance/.test(r.message)));
+});

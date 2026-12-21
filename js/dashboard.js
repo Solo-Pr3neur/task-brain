@@ -34,7 +34,7 @@ const SLOT_START = { morning: 9 * 60, afternoon: 13 * 60, evening: 18 * 60 };
 const WEEKDAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
 
 /** Importance (the old L / N / O field), as written on tags and in Organize. */
-export const IMPORTANCE_LABEL = { L: 'Leverage', N: 'Neutral', O: 'Optional' };
+export const IMPORTANCE_LABEL = { L: 'Leverage', N: 'Neutral', O: 'Overhead' };
 
 /*
  * Hour rows of the day calendar. Night (23:00–06:00) can fold into thin rows; the waking hours then
@@ -275,7 +275,7 @@ function matchesActivityFilter(t) {
 
 const IMP_RANK = { L: 0, N: 1, O: 2 };
 
-/** Today first, then date ascending, undated last; ties: Leverage, Neutral, Optional, none; then name. */
+/** Today first, then date ascending, undated last; ties: Leverage, Neutral, Overhead, none; then name. */
 function boardSort(a, b) {
   const today = todayYmd();
   const ta = a.date === today ? 0 : 1, tb = b.date === today ? 0 : 1;
