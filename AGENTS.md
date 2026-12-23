@@ -3,6 +3,7 @@
 ## Rules
 - No build step and no new dependencies without asking the owner.
 - No secrets or API keys in client-side JS. Personal data lives only in the private `task-brain-data` repos, never here (`/data.json` is gitignored).
+- Before changing import, LNO, skills or someday logic, read [docs/reference/domain.md](docs/reference/domain.md).
 - Every data-shape change ships with a migration of existing `data.json` (bump `version`).
 
 ## Verify

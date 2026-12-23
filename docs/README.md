@@ -1,7 +1,7 @@
 ---
 type: reference
 title: task-brain docs map
-updated: 2026-12-09
+updated: 2026-12-23
 ---
 
 # task-brain docs
@@ -10,6 +10,7 @@ What this repo is: see the [README](../README.md). Agent rules: [AGENTS.md](../A
 
 ## Reference
 - [Architecture (draft)](reference/architecture.md): how the parts fit together
+- [Planning model](reference/domain.md): domains, LNO, skills, someday rules
 - [Week plan CSV](reference/week-plan-csv.md): CSV rules for the planning assistant
 
 ## Decisions
