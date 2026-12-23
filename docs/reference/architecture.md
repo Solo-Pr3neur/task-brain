@@ -9,6 +9,7 @@ updated: 2026-12-23
 Stated from the README and the code layout; the user should review it.
 
 - Static web app: vanilla HTML/CSS/JS in `index.html`, `js/`, `styles.css`. No build step, no dependencies.
+- Modules: aim for about 400 lines a file. `state.js`, `blocks.js`, `dashboard.js`, `import-plan.js` and `develop.js` re-export what was split out of them (`time.js`, `tasks.js`, `year-rhythm.js`, `block-placement.js`, `day-calendar.js`, `project-board.js`, `import-*.js`, `develop-*.js`), so other modules keep importing from those five. A module can't assign a variable it imports: keep a mutable `let` in the file that changes it.
 - Hosting: GitHub Pages for the published site; Vercel previews for `staging`.
 - Data: `data.json` lives in a private repo (`task-brain-data`, staging: `task-brain-data-staging`), read and written through the GitHub API with a fine-grained PAT kept in the browser. The data repo is chosen from the address. Records carry `updatedAt`; deletions leave tombstones; sync merges record by record.
 - Schema: `schema/plan.schema.json` is the source of truth for imported weekly plans. Import accepts `.json`, `.csv`, `.xlsx`.
