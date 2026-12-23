@@ -38,7 +38,7 @@ expires: 2027-01-22
 ### Next actions
 #### Must do
 - [ ] Follow up on the GitHub Support ticket if the old commits still resolve in early January. Already in NEXT.md under task-brain. Check: step 6 of `~/Dev/tmp/task-brain-rewrite/briefing.md`.
-- [ ] **Don't push `85b4b6a`** (the claude.ai distill). It sits on the pre-purge history: 99 commits not on `staging`, 6 of them with data.json. NEXT.md's "Release the claude.ai distills" line still lists it. The distill text is safe in `_inputs/claude-ai-distill-2026-12.md`. If the doc should land in the repo, copy the one file onto `staging`.
+- [x] **Don't push `85b4b6a`** (the claude.ai distill). It sits on the pre-purge history: 99 commits not on `staging`, 6 of them with data.json. NEXT.md's "Release the claude.ai distills" line still lists it. It was integrated on 2026-12-21: its items are in Linear, and the text stays local in `_inputs/claude-ai-distill-2026-12.md`, never in the public repo. Removed from that NEXT line on 2026-12-23.
 #### Should do
 - [ ] After Support confirms and step 6 prints four `gone` lines, delete `~/Dev/tmp/task-brain-rewrite/` (rollback bundles holding the old history; `.keep` until 2027-01-31).
 #### Nice to have
