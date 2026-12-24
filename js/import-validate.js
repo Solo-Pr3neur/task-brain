@@ -2,9 +2,9 @@
 import { weekMondayForImport } from './import-plan.js';
 import {
   resolveDomainProject, domainFromName, ensureProjectRecord, normalizePriority, normalizePressure,
-  snapLength, HHMM_RE, DAY_OFFSET, SLOT_START, SIZE_WORDS, LNO_WORDS, parseWho, IMPORT_FIELDS,
+  snapLength, HHMM_RE, DAY_OFFSET, SLOT_START, SIZE_WORDS, LNO_WORDS, ACTIVITY_ALIASES, parseWho, IMPORT_FIELDS,
 } from './import-rows.js';
-import { addDaysLocal, formatYmd, formatHHMM, newTask, state } from './state.js';
+import { addDaysLocal, dayLabel, formatYmd, formatHHMM, newTask, state } from './state.js';
 import { domainLabel } from './domains.js';
 
 /**
@@ -22,7 +22,7 @@ export function validateAndBuildItems(items, opts = {}) {
     const warnings = [];
     const nameRaw = String(item.name || '').trim();
     if (!nameRaw) {
-      reports.push({ row, level: 'error', message: 'empty name — skipped' });
+      reports.push({ row, level: 'error', message: 'No task name' });
       return;
     }
     let status = item.status || 'todo';
@@ -37,7 +37,7 @@ export function validateAndBuildItems(items, opts = {}) {
     let dom = resolveDomainProject(item.domain || item.projectDomain);
     if (!dom.domain && domainFromName(name)) {
       dom = { ...domainFromName(name), warnings: [] };
-      reports.push({ row, level: 'info', message: `domain read from name → ${domainLabel(dom.domain)}${dom.project ? ' / ' + dom.project : ''} ("${name}")` });
+      reports.push({ row, level: 'info', message: `Domain taken from the name: ${domainLabel(dom.domain)}${dom.project ? ' / ' + dom.project : ''} ("${name}")` });
     }
     warnings.push(...(dom.warnings || []));
     if (!dom.domain) {
@@ -45,7 +45,7 @@ export function validateAndBuildItems(items, opts = {}) {
       dom = { domain: 'Personal', project: 'Unassigned', warnings: [] };
       const dup = warnings.indexOf('missing domain');
       if (dup >= 0) warnings.splice(dup, 1);
-      warnings.push('missing domain → Personal / Unassigned');
+      warnings.push('No domain given — put under Personal / Unassigned');
     }
     const projectLabel = item.project || dom.project || domainLabel(dom.domain);
     const projectId = ensureProjectRecord(dom.domain, projectLabel);
@@ -66,27 +66,27 @@ export function validateAndBuildItems(items, opts = {}) {
     const dayKey = String(item.weekday || '').trim().toLowerCase();
     const startRaw = String(item.start || '').trim();
     const fixed = startRaw.match(HHMM_RE);
-    if (startRaw && !fixed) warnings.push(`start "${startRaw}" is not HH:MM → ignored`);
+    if (startRaw && !fixed) warnings.push(`Start "${startRaw}" is not a time like 09:30 — ignored`);
     let start = null;
     let date = null;
     if (dayKey && DAY_OFFSET[dayKey] == null) {
-      reports.push({ row, level: 'error', message: `bad weekday "${item.weekday}" ("${name}")` });
+      reports.push({ row, level: 'error', message: `Day "${item.weekday}" is not a weekday ("${name}")` });
       return;
     }
     if (slotKey && SLOT_START[slotKey] == null) {
-      reports.push({ row, level: 'error', message: `bad slot "${item.slot}" ("${name}")` });
+      reports.push({ row, level: 'error', message: `Time of day "${item.slot}" is not morning, afternoon or evening ("${name}")` });
       return;
     }
     if (!dayKey && (slotKey || fixed)) {
       // A time without a day cannot be placed: keep the task, unscheduled.
-      warnings.push('time without a day → unscheduled');
+      warnings.push('Time given but no day — left unscheduled');
     } else if (dayKey) {
       const dayDate = addDaysLocal(mon, DAY_OFFSET[dayKey]);
       date = formatYmd(dayDate);
       if (fixed) {
         start = `${fixed[1].padStart(2, '0')}:${fixed[2]}`;
       } else {
-        if (!slotKey) { slotKey = 'morning'; warnings.push('day without a time of day → morning'); }
+        if (!slotKey) { slotKey = 'morning'; warnings.push('Day given but no time — placed in the morning'); }
         const stackKey = date + '|' + slotKey;
         const preferred = SLOT_START[slotKey];
         const placed = nextFree[stackKey] != null ? nextFree[stackKey] : preferred;
@@ -98,13 +98,13 @@ export function validateAndBuildItems(items, opts = {}) {
     let reviewAt = item.reviewAt || null;
     if (status === 'someday' && !reviewAt) {
       reviewAt = formatYmd(addDaysLocal(mon, 7));
-      reports.push({ row, level: 'info', message: `backlog review set to ${reviewAt} ("${name}")` });
+      reports.push({ row, level: 'info', message: `Backlog item — first review on ${dayLabel(reviewAt)} ("${name}")` });
     }
 
     // Size column wins; without one, size follows priority.
     const sizeRaw = String(item.size || '').trim().toLowerCase();
     let size = SIZE_WORDS[sizeRaw] || null;
-    if (sizeRaw && !size) warnings.push(`size "${item.size}" is not simple|mid|complex → from priority`);
+    if (sizeRaw && !size) warnings.push(`Size "${item.size}" is not Simple, Mid or Complex — guessed from priority`);
     if (!size) {
       if (pr.value >= 3) size = 'complex';
       else if (pr.value >= 2) size = 'mid';
@@ -112,11 +112,12 @@ export function validateAndBuildItems(items, opts = {}) {
     }
 
     const activityRaw = String(item.activity || '').trim().toLowerCase();
-    const activity = ['research', 'communicate', 'act', 'learn'].includes(activityRaw) ? activityRaw : 'act';
-    if (activityRaw && activity !== activityRaw) warnings.push(`activity "${item.activity}" is not research|communicate|act|learn → act`);
+    const activityWord = ACTIVITY_ALIASES[activityRaw] || activityRaw;
+    const activity = ['research', 'communicate', 'act', 'learn'].includes(activityWord) ? activityWord : 'act';
+    if (activityRaw && activity !== activityWord) warnings.push(`Activity "${item.activity}" is not one of Research, Communicate, Act, Learn — set to Act`);
     const lnoRaw = String(item.lno || '').trim().toLowerCase();
     const lno = LNO_WORDS[lnoRaw] || null;
-    if (lnoRaw && !lno) warnings.push(`importance "${item.lno}" is not L, N or O (Leverage, Neutral, Overhead), left empty`);
+    if (lnoRaw && !lno) warnings.push(`Importance "${item.lno}" is not L, N or O (Leverage, Neutral, Overhead) — left empty`);
     const who = item.who != null && item.who !== ''
       ? parseWho(item.who)
       : { assignee: item.assignee, delegateTo: String(item.delegateTo || '').trim() };
@@ -167,7 +168,7 @@ function linkParents(tasks, reports) {
     const parent = inFile.get(key(wanted))
       || state.tasks.find(x => !x.done && x.status !== 'someday' && key(x.name) === key(wanted));
     if (!parent || parent === t || parent.parentId) {
-      reports.push({ row, level: 'warn', message: `parent "${wanted}" not found → top-level ("${t.name}")` });
+      reports.push({ row, level: 'warn', message: `Parent "${wanted}" not found — kept as a top-level task ("${t.name}")` });
       return;
     }
     t.parentId = parent.id;
