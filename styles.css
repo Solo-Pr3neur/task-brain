@@ -729,6 +729,7 @@ body.dashboard-active .header { margin-bottom: 0.75rem; padding-bottom: 0.65rem;
 .plan-inline > input { flex: 1 1 auto; min-width: 0; }
 .plan-inline > select { flex: 0 0 auto; width: auto; }
 .plan-check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--txt2); white-space: nowrap; height: var(--ctl-h); }
+.plan-hint { display: block; margin-top: 4px; font-size: 12px; color: var(--txt3); }
 
 /* ----- Act: Now strip lives in the header; day calendar left, board right ----- */
 .dash-layout {
