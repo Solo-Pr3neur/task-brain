@@ -4,7 +4,7 @@ import { state, formatYmd } from './state.js';
 import { deps } from './deps.js';
 import { act } from './actions.js';
 
-/** Warnings grouped by kind ("priority missing → 0 · 5 tasks"), each expandable to its rows. */
+/** Warnings grouped by kind ("No priority given — set to 0"), each with the names of its rows. */
 function groupReports(reports) {
   const groups = new Map();
   reports.forEach(r => {
@@ -16,17 +16,38 @@ function groupReports(reports) {
   return [...groups.values()];
 }
 
+/** One report section: a title, why it is there, then its items. */
+const REPORT_SECTIONS = {
+  error: ['Skipped', 'These rows were not imported. Fix them in the file and import again.'],
+  dup: ['Possible duplicates', 'Both were imported. Choose what happens to the new one.'],
+  warn: ['Best guesses', 'The file was unclear here, so the import picked a value. Open a task to change it.'],
+  info: ['Filled in for you', 'Nothing to do; listed so you know where it came from.'],
+};
+function reportSection(level, count, body) {
+  if (!count) return '';
+  const [title, why] = REPORT_SECTIONS[level];
+  return `<section class="import-group ${level}">
+    <div class="import-group-head"><span class="import-group-title">${title}</span><span class="import-count">${count}</span></div>
+    <p class="import-why">${why}</p>${body}</section>`;
+}
+
 function duplicatesHTML(dups) {
   if (!dups || !dups.length) return '';
-  const q = v => escapeHtml(JSON.stringify(String(v))).replace(/"/g, '&quot;');
-  return `<div class="import-group dup"><div class="section-label">Possible duplicates — imported, check these</div>
-    <ul class="import-report">${dups.map(d => `<li class="import-dup" id="dup-${escapeHtml(d.taskId)}">
-      <span><strong>${escapeHtml(d.name)}</strong> ~ ${escapeHtml(d.matchName)}${d.inFile ? ' (also in this file)' : ''} · <em>${escapeHtml(d.why)}</em></span>
+  return reportSection('dup', dups.length, `<ul class="import-items">${dups.map(d => `<li class="import-item import-dup" id="dup-${escapeHtml(d.taskId)}">
+      <span class="import-item-text"><strong>${escapeHtml(d.name)}</strong> <span class="import-sep">looks like</span> <strong>${escapeHtml(d.matchName)}</strong>${d.inFile ? ' (also in this file)' : ''}
+        <span class="import-names">${escapeHtml(d.why)}</span></span>
       <span class="import-dup-actions">
         <button type="button" class="btn" ${act('importDuplicateAction', d.taskId, d.matchId, 'keep')}>Keep both</button>
         <button type="button" class="btn" ${act('importDuplicateAction', d.taskId, d.matchId, 'sub')}>Make subtask</button>
         <button type="button" class="btn" ${act('importDuplicateAction', d.taskId, d.matchId, 'skip')}>Remove new</button>
-      </span></li>`).join('')}</ul></div>`;
+      </span></li>`).join('')}</ul>`);
+}
+
+/** Close the import report once it has been read. */
+export function importReportClose() {
+  const box = document.getElementById('week-plan-report');
+  if (box) box.innerHTML = '';
+  document.getElementById('week-plan-msg')?.focus();
 }
 
 /**
@@ -54,7 +75,7 @@ export function importDuplicateAction(taskId, matchId, action) {
   }
   if (li) {
     const actions = li.querySelector('.import-dup-actions');
-    if (actions) actions.textContent = `— ${done}`;
+    if (actions) { actions.textContent = `✓ ${done[0].toUpperCase()}${done.slice(1)}`; actions.classList.add('is-done'); }
   }
 }
 
@@ -66,7 +87,7 @@ export function showImportReport(msgEl, added, reports, monday, dups) {
     `Imported ${added} task${added === 1 ? '' : 's'} for the week of ${formatYmd(monday || weekMondayForImport())}.`,
     errors.length ? `${errors.length} row${errors.length === 1 ? '' : 's'} skipped.` : '',
     dups && dups.length ? `${dups.length} possible duplicate${dups.length === 1 ? '' : 's'}.` : '',
-    warns.length ? `${warns.length} warning${warns.length === 1 ? '' : 's'}.` : '',
+    warns.length ? `${warns.length} best guess${warns.length === 1 ? '' : 'es'} to check.` : '',
     infos.length ? `${infos.length} filled in automatically.` : '',
   ].filter(Boolean).join(' ');
   if (msgEl) {
@@ -76,15 +97,16 @@ export function showImportReport(msgEl, added, reports, monday, dups) {
   }
   const box = document.getElementById('week-plan-report');
   if (!box) return;
-  const section = (level, title) => {
+  const section = level => {
     const groups = groupReports(reports.filter(r => r.level === level));
-    if (!groups.length) return '';
-    return `<div class="import-group ${level}"><div class="section-label">${title}</div>${groups.map(g => `
-      <details ${level === 'error' ? 'open' : ''}><summary>${escapeHtml(g.kind)} · ${g.rows.length} task${g.rows.length === 1 ? '' : 's'}</summary>
-        <ul class="import-report">${g.rows.map(r => `<li class="${level}">row ${r.row}${r.name ? ': ' + escapeHtml(r.name) : ''}</li>`).join('')}</ul>
-      </details>`).join('')}</div>`;
+    return reportSection(level, groups.reduce((n, g) => n + g.rows.length, 0), `<ul class="import-items">${groups.map(g => `
+      <li class="import-item"><span class="import-item-text">${escapeHtml(g.kind)}
+        <span class="import-names">${g.rows.map(r => escapeHtml(r.name || `row ${r.row}`)).join(' · ')}</span></span></li>`).join('')}</ul>`);
   };
-  box.innerHTML = section('error', 'Skipped rows') + duplicatesHTML(dups) + section('warn', 'Warnings — check these') + section('info', 'Filled in automatically');
+  const body = section('error') + duplicatesHTML(dups) + section('warn') + section('info');
+  box.innerHTML = body && `<div class="import-card">
+    <button type="button" class="btn import-close" ${act('importReportClose')}>Close</button>
+    ${body}</div>`;
 }
 
 function escapeHtml(s) {

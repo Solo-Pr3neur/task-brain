@@ -1,9 +1,9 @@
 /** Plan card markup for one task, and committing its Day / When choice. */
-import { state, esc, formatYmd } from './state.js';
+import { state, esc, formatYmd, dayLabel } from './state.js';
 import { domainLabel, normalizeDomainId, domainDotHTML } from './domains.js';
 import { ensureProjectsMigrated, projectsInDomain } from './projects.js';
 import { ensureGroups, listGroups } from './groups.js';
-import { DAY_INTERVALS, intervalForTask, placeInInterval, upcomingWorkDates, weekdayNameFromYmd } from './blocks.js';
+import { DAY_INTERVALS, intervalForTask, placeInInterval, upcomingWorkDates } from './blocks.js';
 import { parentTaskLabel, planPatch } from './plan.js';
 import { act, actOn } from './actions.js';
 import { comboHTML } from './plan-combo.js';
@@ -32,7 +32,7 @@ function scheduleFieldsHTML(t) {
   const cls = `plan-field ${decidedFields(t).schedule ? 'is-set' : ''}`;
   return `<label class="${cls}"><span class="plan-label">Day</span>
       <select id="plan-ymd" ${actOn('change', 'planScheduleChanged', 'day')}>
-        ${dates.map(d => `<option value="${d}" ${d === shownDay ? 'selected' : ''}>${cap(weekdayNameFromYmd(d))} ${d.slice(5)}</option>`).join('') || '<option value="">No open work day</option>'}
+        ${dates.map(d => `<option value="${d}" ${d === shownDay ? 'selected' : ''}>${dayLabel(d)}</option>`).join('') || '<option value="">No open work day</option>'}
       </select>
     </label>
     <label class="${cls}"><span class="plan-label">When</span>

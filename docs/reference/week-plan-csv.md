@@ -1,7 +1,7 @@
 ---
 type: reference
 title: Week plan CSV rules for the planning assistant
-updated: 2026-12-21
+updated: 2026-12-24
 ---
 # Week plan CSV: rules for the planning assistant
 
@@ -25,7 +25,7 @@ One row per task. Leave a cell empty rather than guessing. Quote any cell that c
 | Start | no | `HH:MM`, e.g. `15:30` | Fixed time (meetings). Overrides Allotted time. Needs a day |
 | Length | yes | `15`, `30`, `60`, `180` (minutes) | Other numbers snap to the nearest. Longer work: split into several rows |
 | Size | yes | `simple`, `mid`, `complex` | Use this column, not `[middle]` tags in the description |
-| Activity | yes | `research`, `communicate`, `act`, `learn` | |
+| Activity | yes | `research`, `communicate`, `act`, `learn` | `plan` and `planning` count as `research` |
 | LNO | no | `L` (leverage), `N` (neutral), `O` (overhead: keep it small, batch or delegate; the older word `optional` still works) | Shown in the app as **Importance** |
 | Who | no | `me`, `assistant`, `local`, or a person's name | Empty = me. See below |
 | Parent | no | the Key word of another row | Makes this row a subtask of that one. See below |

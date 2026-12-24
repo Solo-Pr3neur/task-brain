@@ -34,6 +34,7 @@ export {
   importWeeklyPlanJson,
   parseCsvText,
   importDuplicateAction,
+  importReportClose,
   exportWeekReview,
 } from './import-plan.js';
 
