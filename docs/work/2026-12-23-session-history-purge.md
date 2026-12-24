@@ -1,7 +1,7 @@
 ---
 type: work
 title: "Session 12 Dec 2026: purge data.json and the old Supabase key from public history"
-updated: 2026-12-23
+updated: 2026-12-24
 expires: 2027-01-22
 ---
 
@@ -30,6 +30,9 @@ expires: 2027-01-22
   - `cdb1425`, `164736c`, `3e9ed6f` and `16ed989` still return 200 from the GitHub API, so the purge isn't done.
   - The timers have since been repointed by someone else and are active.
 
+- **Purge confirmed on 24 Dec:** after GitHub Support replied, all 114 old commits are gone from the API, sampled commit pages and the raw `data.json` return 404, no remote ref points at the old history, and the repo has no forks.
+- **Old `data.json` compared with the private repo (23 Dec):** all 31 tasks had reached it. The owner needs nothing restored.
+
 ### Commits this session
 | Commit | Summary |
 |---|---|
@@ -37,16 +40,15 @@ expires: 2027-01-22
 
 ### Next actions
 #### Must do
-- [ ] Follow up on the GitHub Support ticket if the old commits still resolve in early January. Already in NEXT.md under task-brain. Check: step 6 of `~/Dev/tmp/task-brain-rewrite/briefing.md`.
-- [x] **Don't push `85b4b6a`** (the claude.ai distill). It sits on the pre-purge history: 99 commits not on `staging`, 6 of them with data.json. NEXT.md's "Release the claude.ai distills" line still lists it. It was integrated on 2026-12-21: its items are in Linear, and the text stays local in `_inputs/claude-ai-distill-2026-12.md`, never in the public repo. Removed from that NEXT line on 2026-12-23.
+- [x] GitHub Support purge confirmed, 24 Dec.
+- [x] **Don't push `85b4b6a`** (the claude.ai distill). It sits on the pre-purge history: 99 commits not on `staging`, 6 of them with data.json. It was integrated on 2026-12-21: its items are in Linear, and the text stays local in `_inputs/claude-ai-distill-2026-12.md`, never in the public repo. Removed from that NEXT line on 2026-12-23.
 #### Should do
-- [ ] After Support confirms and step 6 prints four `gone` lines, delete `~/Dev/tmp/task-brain-rewrite/` (rollback bundles holding the old history; `.keep` until 2027-01-31).
+- [ ] Owner's call: delete `~/Dev/tmp/task-brain-rewrite/` (rollback bundles holding the old history; `.keep` until 2027-01-31).
 #### Nice to have
-- [ ] Remove the `wt-supabase` worktree and the merged `chore/drop-supabase` branch (already in NEXT.md, 18 Dec).
+- [x] Removed the `wt-supabase` worktree and the merged `chore/drop-supabase` branch, 24 Dec.
 
 ### Operator steps
-Outstanding: step 6 only (the final check after Support replies), written out with its expected output in
-`/home/ikigai/Dev/tmp/task-brain-rewrite/briefing.md`.
+None left; step 6 (the final check) passed on 24 Dec.
 
 ### Learning topics
 - Rewriting public git history with filter-repo: drop paths versus redact text, then verify by comparing tip trees.
