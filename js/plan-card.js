@@ -171,7 +171,7 @@ const label = text => `<span class="plan-label">${text}</span>`;
         <div class="plan-choices compact">
           <button type="button" class="btn ${t.lno === 'L' ? 'primary' : ''}" ${act('planPatch', {lno:'L'})} title="Big return for the effort: give it your best energy">Leverage</button>
           <button type="button" class="btn ${t.lno === 'N' ? 'primary' : ''}" ${act('planPatch', {lno:'N'})} title="Do it well enough">Neutral</button>
-          <button type="button" class="btn ${t.lno === 'O' ? 'primary' : ''}" ${act('planPatch', {lno:'O'})} title="Keep it small: batch it or hand it off">Optional</button>
+          <button type="button" class="btn ${t.lno === 'O' ? 'primary' : ''}" ${act('planPatch', {lno:'O'})} title="Keep it small: batch it or hand it off">Overhead</button>
         </div>
       </div>
       <div class="${cls('blocking')} plan-blocking ${t.blocking === true ? 'is-blocking' : ''}">${label('Blocking')}

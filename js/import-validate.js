@@ -1,0 +1,175 @@
+/** Validated plan items to tasks, with a report per row. */
+import { weekMondayForImport } from './import-plan.js';
+import {
+  resolveDomainProject, domainFromName, ensureProjectRecord, normalizePriority, normalizePressure,
+  snapLength, HHMM_RE, DAY_OFFSET, SLOT_START, SIZE_WORDS, LNO_WORDS, parseWho, IMPORT_FIELDS,
+} from './import-rows.js';
+import { addDaysLocal, formatYmd, formatHHMM, newTask, state } from './state.js';
+import { domainLabel } from './domains.js';
+
+/**
+ * @param {{ monday?: Date, source?: string }} [opts] monday defaults to the selected Year week
+ * @returns {{ tasks: object[], rows: {row:number, level:string, message:string}[] }}
+ */
+export function validateAndBuildItems(items, opts = {}) {
+  const reports = [];
+  const tasks = [];
+  const nextFree = {};
+  const mon = opts.monday || weekMondayForImport();
+
+  items.forEach((item, i) => {
+    const row = item._row != null ? item._row : i + 1;
+    const warnings = [];
+    const nameRaw = String(item.name || '').trim();
+    if (!nameRaw) {
+      reports.push({ row, level: 'error', message: 'empty name — skipped' });
+      return;
+    }
+    let status = item.status || 'todo';
+    let name = nameRaw;
+    if (/✕|✗|×/.test(name)) {
+      status = 'done';
+      name = name.replace(/\s*[✕✗×]\s*$/u, '').trim();
+    }
+    if (/^dump$/i.test(name)) {
+      status = 'someday';
+    }
+    let dom = resolveDomainProject(item.domain || item.projectDomain);
+    if (!dom.domain && domainFromName(name)) {
+      dom = { ...domainFromName(name), warnings: [] };
+      reports.push({ row, level: 'info', message: `domain read from name → ${domainLabel(dom.domain)}${dom.project ? ' / ' + dom.project : ''} ("${name}")` });
+    }
+    warnings.push(...(dom.warnings || []));
+    if (!dom.domain) {
+      // Missing domain → Personal / Unassigned — never invent a project from the task name.
+      dom = { domain: 'Personal', project: 'Unassigned', warnings: [] };
+      const dup = warnings.indexOf('missing domain');
+      if (dup >= 0) warnings.splice(dup, 1);
+      warnings.push('missing domain → Personal / Unassigned');
+    }
+    const projectLabel = item.project || dom.project || domainLabel(dom.domain);
+    const projectId = ensureProjectRecord(dom.domain, projectLabel);
+
+    // Finished items only need a name and a domain; missing planning fields are not worth a warning.
+    const done = status === 'done';
+    const pr = normalizePriority(item.priority);
+    if (pr.error) { reports.push({ row, level: 'error', message: pr.error + ` ("${name}")` }); return; }
+    if (pr.warning && !done) warnings.push(pr.warning);
+
+    const tp = normalizePressure(item.timepressure);
+    if (tp.error) { reports.push({ row, level: 'error', message: tp.error + ` ("${name}")` }); return; }
+
+    const len = snapLength(item.length);
+    if (len.warning && !done) warnings.push(len.warning);
+
+    let slotKey = String(item.slot || '').trim().toLowerCase();
+    const dayKey = String(item.weekday || '').trim().toLowerCase();
+    const startRaw = String(item.start || '').trim();
+    const fixed = startRaw.match(HHMM_RE);
+    if (startRaw && !fixed) warnings.push(`start "${startRaw}" is not HH:MM → ignored`);
+    let start = null;
+    let date = null;
+    if (dayKey && DAY_OFFSET[dayKey] == null) {
+      reports.push({ row, level: 'error', message: `bad weekday "${item.weekday}" ("${name}")` });
+      return;
+    }
+    if (slotKey && SLOT_START[slotKey] == null) {
+      reports.push({ row, level: 'error', message: `bad slot "${item.slot}" ("${name}")` });
+      return;
+    }
+    if (!dayKey && (slotKey || fixed)) {
+      // A time without a day cannot be placed: keep the task, unscheduled.
+      warnings.push('time without a day → unscheduled');
+    } else if (dayKey) {
+      const dayDate = addDaysLocal(mon, DAY_OFFSET[dayKey]);
+      date = formatYmd(dayDate);
+      if (fixed) {
+        start = `${fixed[1].padStart(2, '0')}:${fixed[2]}`;
+      } else {
+        if (!slotKey) { slotKey = 'morning'; warnings.push('day without a time of day → morning'); }
+        const stackKey = date + '|' + slotKey;
+        const preferred = SLOT_START[slotKey];
+        const placed = nextFree[stackKey] != null ? nextFree[stackKey] : preferred;
+        start = formatHHMM(placed);
+        nextFree[stackKey] = placed + len.value;
+      }
+    }
+
+    let reviewAt = item.reviewAt || null;
+    if (status === 'someday' && !reviewAt) {
+      reviewAt = formatYmd(addDaysLocal(mon, 7));
+      reports.push({ row, level: 'info', message: `backlog review set to ${reviewAt} ("${name}")` });
+    }
+
+    // Size column wins; without one, size follows priority.
+    const sizeRaw = String(item.size || '').trim().toLowerCase();
+    let size = SIZE_WORDS[sizeRaw] || null;
+    if (sizeRaw && !size) warnings.push(`size "${item.size}" is not simple|mid|complex → from priority`);
+    if (!size) {
+      if (pr.value >= 3) size = 'complex';
+      else if (pr.value >= 2) size = 'mid';
+      else if (pr.value >= 1) size = 'simple';
+    }
+
+    const activityRaw = String(item.activity || '').trim().toLowerCase();
+    const activity = ['research', 'communicate', 'act', 'learn'].includes(activityRaw) ? activityRaw : 'act';
+    if (activityRaw && activity !== activityRaw) warnings.push(`activity "${item.activity}" is not research|communicate|act|learn → act`);
+    const lnoRaw = String(item.lno || '').trim().toLowerCase();
+    const lno = LNO_WORDS[lnoRaw] || null;
+    if (lnoRaw && !lno) warnings.push(`importance "${item.lno}" is not L, N or O (Leverage, Neutral, Overhead), left empty`);
+    const who = item.who != null && item.who !== ''
+      ? parseWho(item.who)
+      : { assignee: item.assignee, delegateTo: String(item.delegateTo || '').trim() };
+    const task = newTask(name, {
+      project: projectId,
+      projectId,
+      domain: dom.domain,
+      lane: activity,
+      activity,
+      date,
+      start,
+      duration: len.value,
+      done: status === 'done',
+      status,
+      reviewAt,
+      reviewSkips: 0,
+      blocking: tp.value === 'urgent' ? true : null,
+      note: String(item.description || '').trim(),
+      size,
+      priority: pr.value,
+      timepressure: tp.value,
+      lno,
+      ...who,
+    });
+    if (String(item.parent || '').trim()) task._parentName = String(item.parent).trim();
+    task._row = row;
+    task.imported = { from: opts.source || formatYmd(mon) };
+    IMPORT_FIELDS.forEach(f => { task.imported[f] = task[f] ?? null; });
+    tasks.push(task);
+    warnings.forEach(w => reports.push({ row, level: 'warn', message: `${w} ("${name}")` }));
+  });
+
+  linkParents(tasks, reports);
+  return { tasks, rows: reports };
+}
+
+/** Parent column: a row becomes a subtask of the row (or open task) with that Key word. */
+function linkParents(tasks, reports) {
+  const key = n => String(n || '').trim().toLowerCase();
+  const inFile = new Map();
+  tasks.forEach(t => { if (!inFile.has(key(t.name))) inFile.set(key(t.name), t); });
+  tasks.forEach(t => {
+    const wanted = t._parentName;
+    delete t._parentName;
+    const row = t._row;
+    delete t._row;
+    if (!wanted) return;
+    const parent = inFile.get(key(wanted))
+      || state.tasks.find(x => !x.done && x.status !== 'someday' && key(x.name) === key(wanted));
+    if (!parent || parent === t || parent.parentId) {
+      reports.push({ row, level: 'warn', message: `parent "${wanted}" not found → top-level ("${t.name}")` });
+      return;
+    }
+    t.parentId = parent.id;
+  });
+}
