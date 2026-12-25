@@ -1551,8 +1551,8 @@ body.dashboard-active .header { margin-bottom: 0.75rem; padding-bottom: 0.65rem;
 /* ----- Footer: sync status at the end of the page ----- */
 .app-footer { padding: 14px 0 6px; text-align: center; flex-shrink: 0; }
 body.dashboard-active .app-footer { padding: 6px 0 0; }
-.sync-status { margin: 0; font-size: 12px; color: var(--txt3); }
-.report-bug { margin-left: 10px; font-size: 12px; color: var(--txt3); text-decoration: none; }
+.sync-status { margin: 0; font-size: 12px; color: var(--txt2); }
+.report-bug { margin-left: 10px; font-size: 12px; color: var(--txt2); text-decoration: none; }
 .report-bug:hover, .report-bug:focus-visible { color: var(--txt); text-decoration: underline; }
 .sync-status:empty + .report-bug { margin-left: 0; }
 
