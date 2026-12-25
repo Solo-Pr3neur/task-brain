@@ -1,0 +1,9 @@
+task-brain
+Copyright (c) 2026 Dimitar Anastasov
+
+Licensed under the GNU Affero General Public License, version 3 only. The full text is in LICENSE.
+
+Third-party files, under their own licences:
+
+- Atkinson Hyperlegible font (fonts/ah-*.woff2): Copyright 2020 Braille Institute of America, Inc.
+  SIL Open Font License 1.1, in fonts/OFL.txt.
