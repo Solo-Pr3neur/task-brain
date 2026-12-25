@@ -1614,6 +1614,8 @@ body.dashboard-active .app-footer { padding: 6px 0 0; }
   .header .phase-tab.active .tab-icon { background: var(--txt); color: var(--bg); }
   .tab-icon { display: grid; place-items: center; width: 40px; height: 26px; border-radius: 999px; font-size: 15px; }
   .app-footer { padding: 10px 0 4px; }
+  /* Under 16px, iOS zooms the page when a field is focused. */
+  html body :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) { font-size: 16px; }
   /* Like an app: the page only scrolls up and down. Strips that scroll sideways allow it themselves. */
   html, body { touch-action: pan-y; }
   #dash-board-panel .board-toolbar, .activity-filter { touch-action: pan-x pan-y; overscroll-behavior-x: contain; }
