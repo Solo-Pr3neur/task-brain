@@ -4,7 +4,7 @@ export {
   CAL_DAY_START, CAL_DAY_END, CAL_SNAP, CAL_MIN_DURATION, DEFAULT_DURATION, HOUR_H, VIEW_HOUR_START,
   VIEW_HOUR_END, VIEW_HOURS, YEAR_DAYS, FAST_DAYS, RESTORE_DAYS, SPRINT_DAYS, CYCLE_DAYS, DEEP_REST_DAYS,
   VACATION_DAYS, WEEK_HOUR_START, WEEK_HOUR_END, SLOT_MINUTES, DAY_START_MIN, DAY_END_MIN, VISIBLE_MINUTES,
-  WEEK_COL_H, VIEW_SCROLL_TOP, pad2, formatYmd, parseYmd, addDaysLocal, mondayOnOrBefore, formatClock,
+  WEEK_COL_H, VIEW_SCROLL_TOP, pad2, formatYmd, dayLabel, parseYmd, addDaysLocal, mondayOnOrBefore, formatClock,
   hoursBetween, snapMin, clampVisibleMin, WEEKDAY_SHORT, MONTH_SHORT_WS, parseHHMM, formatHHMM,
   snapCalMins, clampCalStart, todayYmd,
 } from './time.js';

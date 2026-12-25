@@ -36,7 +36,7 @@ export function resolveDomainProject(rawDomain) {
   const id = normalizeDomainId(raw);
   if (id) return { domain: id, project: null, warnings: [] };
   // Unknown string used as project name under Personal
-  return { domain: 'Personal', project: raw, warnings: [`unknown domain "${raw}" → Personal project`] };
+  return { domain: 'Personal', project: raw, warnings: [`Domain "${raw}" is not known — made a project under Personal`] };
 }
 
 export function ensureProjectRecord(domain, projectLabel) {
@@ -62,7 +62,7 @@ export function domainFromName(name) {
 export function snapLength(n) {
   const v = Math.round(Number(n));
   if (LENGTHS.includes(v)) return { value: v, warning: null };
-  if (!Number.isFinite(v) || v <= 0) return { value: DEFAULT_DURATION, warning: `length missing/invalid → ${DEFAULT_DURATION}` };
+  if (!Number.isFinite(v) || v <= 0) return { value: DEFAULT_DURATION, warning: `No length given — set to ${DEFAULT_DURATION} min` };
   // nearest allowed
   let best = LENGTHS[0];
   let bestD = Math.abs(v - best);
@@ -70,14 +70,14 @@ export function snapLength(n) {
     const d = Math.abs(v - L);
     if (d < bestD) { best = L; bestD = d; }
   }
-  return { value: best, warning: `length ${v} snapped to ${best}` };
+  return { value: best, warning: `Length ${v} min is not an option — set to ${best} min` };
 }
 
 export function normalizePriority(raw) {
-  if (raw === '' || raw == null) return { value: 0, warning: 'priority missing → 0' };
+  if (raw === '' || raw == null) return { value: 0, warning: 'No priority given — set to 0' };
   const n = Math.round(Number(raw));
-  if (!Number.isFinite(n)) return { value: 0, error: `priority not a number: ${raw}` };
-  if (n < 0 || n > 3) return { value: Math.max(0, Math.min(3, n)), warning: `priority ${n} clamped to 0–3` };
+  if (!Number.isFinite(n)) return { value: 0, error: `Priority "${raw}" is not a number` };
+  if (n < 0 || n > 3) return { value: Math.max(0, Math.min(3, n)), warning: `Priority ${n} is outside 0–3 — set to ${Math.max(0, Math.min(3, n))}` };
   return { value: n, warning: null };
 }
 
@@ -85,8 +85,11 @@ export function normalizePressure(raw) {
   const p = String(raw || '').trim().toLowerCase();
   if (!p || /✕|✗|×/.test(p)) return { value: null, warning: null };
   if (p === 'urgent' || p === 'important') return { value: p, warning: null };
-  return { value: null, error: `timepressure must be urgent|important, got "${raw}"` };
+  return { value: null, error: `Time pressure "${raw}" is not urgent or important` };
 }
+
+/** Activity words people write in their plans that mean one of the four. */
+export const ACTIVITY_ALIASES = { plan: 'research', planning: 'research' };
 
 /** Fields compared against the imported copy: a difference means the import needed a hand fix. */
 export const SIZE_WORDS = { simple: 'simple', small: 'simple', mid: 'mid', middle: 'mid', medium: 'mid', complex: 'complex', large: 'complex' };

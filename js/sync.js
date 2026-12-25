@@ -16,7 +16,6 @@ export function lsDel(k) { try { localStorage.removeItem(k); } catch (e) {} }
 // Personal data lives only in the private data repos — never the public Pages app repo.
 // Production (the published site) uses the real data; every other address (Vercel staging,
 // previews, localhost) uses the staging copy, so a test can never write real data.
-export const DEFAULT_DATA_OWNER = 'Rumi-Shamz';
 export const PRODUCTION_DATA_REPO = 'task-brain-data';
 export const STAGING_DATA_REPO = 'task-brain-data-staging';
 export const PRODUCTION_HOSTS = ['shijin.anastasov.eu', 'rumi-shamz.github.io'];
@@ -34,18 +33,11 @@ export function allowedRepo(repo, host) {
   if (!isProductionHost(host) && r.toLowerCase() === PRODUCTION_DATA_REPO) return STAGING_DATA_REPO;
   return r;
 }
-export function guessRepo() {
-  return { owner: DEFAULT_DATA_OWNER, repo: defaultDataRepo() };
-}
 /** Rewrite a stored repo this address may not use (the public app repo, or real data off production). */
 export function migrateStoredRepo() {
   const repo = (lsGet(LS_GH_REPO) || '').trim();
   if (repo && allowedRepo(repo) !== repo) {
     lsSet(LS_GH_REPO, allowedRepo(repo));
-  }
-  const owner = (lsGet(LS_GH_OWNER) || '').trim();
-  if (owner && owner.toLowerCase() === DEFAULT_DATA_OWNER.toLowerCase() && owner !== DEFAULT_DATA_OWNER) {
-    lsSet(LS_GH_OWNER, DEFAULT_DATA_OWNER);
   }
 }
 export function isPublicAppRepo(owner, repo) {
@@ -53,12 +45,25 @@ export function isPublicAppRepo(owner, repo) {
 }
 export function ghCfg() {
   migrateStoredRepo();
-  const g = guessRepo();
-  return { token: lsGet(LS_GH_TOKEN), owner: lsGet(LS_GH_OWNER) || g.owner, repo: lsGet(LS_GH_REPO) || g.repo };
+  return { token: lsGet(LS_GH_TOKEN), owner: lsGet(LS_GH_OWNER), repo: lsGet(LS_GH_REPO) || defaultDataRepo() };
 }
 export function ghConnected() {
   const c = ghCfg();
   return !!(c.token && c.owner && c.repo);
+}
+
+export const OWNER_NEEDED_MSG = 'Enter the owner of your data repo (your GitHub username), then Connect & pull. Your data on this device is kept.';
+/** A token with no saved owner: this device relied on the old built-in owner and has to be asked. */
+export function needsOwner() {
+  return !!(lsGet(LS_GH_TOKEN) && !lsGet(LS_GH_OWNER));
+}
+function askForOwner() {
+  // The first pull after connecting must merge with what is on this device, never replace it.
+  setDirty(true);
+  state.syncGate = 'local';
+  refreshSyncStatus();
+  toggleSyncPanel(true);
+  setSyncMsg(OWNER_NEEDED_MSG, 'err');
 }
 
 export function canAutoPush() {
@@ -77,7 +82,7 @@ function formatSyncTime(iso) {
 export function refreshSyncStatus() {
   if (!ghConnected()) {
     state.syncGate = 'local';
-    setSyncStatus('Local only');
+    setSyncStatus(needsOwner() ? 'Owner needed' : 'Local only');
     return;
   }
   if (state.syncGate === 'boot') {
@@ -187,7 +192,7 @@ export function ghReadJson(path) {
 export function ghPull() {
   const c = ghCfg();
   if (!c.token || !c.owner || !c.repo) {
-    setSyncMsg('Connect with a token first.', 'err');
+    setSyncMsg(needsOwner() ? OWNER_NEEDED_MSG : 'Connect with a token first.', 'err');
     state.syncGate = 'local';
     refreshSyncStatus();
     return Promise.resolve({ ok: false, reason: 'no-creds' });
@@ -239,7 +244,7 @@ export function ghPush(opts, attempt = 0) {
   const quiet = opts && opts.quiet;
   const c = ghCfg();
   if (!c.token || !c.owner || !c.repo) {
-    if (!quiet) setSyncMsg('Connect with a token first.', 'err');
+    if (!quiet) setSyncMsg(needsOwner() ? OWNER_NEEDED_MSG : 'Connect with a token first.', 'err');
     return Promise.resolve();
   }
   if (isPublicAppRepo(c.owner, c.repo)) {
@@ -308,7 +313,6 @@ export function ghConnect() {
       ? `Use private repo ${r} (not the public Pages app). Corrected — connecting…`
       : `This is not the production site, so it uses ${r}, not the real data. Connecting…`);
   }
-  if (o.toLowerCase() === DEFAULT_DATA_OWNER.toLowerCase()) o = DEFAULT_DATA_OWNER;
   lsSet(LS_GH_TOKEN, t); lsSet(LS_GH_OWNER, o); lsSet(LS_GH_REPO, r);
   state.syncGate = 'boot';
   state.fileSha = null;
@@ -331,6 +335,10 @@ export function ghDisconnect() {
 
 /** Startup: pull remote before any auto-push can run. */
 export function bootSync() {
+  if (needsOwner()) {
+    askForOwner();
+    return Promise.resolve({ ok: false, reason: 'no-owner' });
+  }
   if (!ghConnected()) {
     state.syncGate = 'local';
     refreshSyncStatus();

@@ -2,12 +2,12 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#EEF0EE" media="(prefers-color-scheme: light)" />
   <meta name="theme-color" content="#16181B" media="(prefers-color-scheme: dark)" />
   <link rel="preload" href="fonts/ah-400-latin.woff2" as="font" type="font/woff2" crossorigin />
   <title>Day Planner</title>
-  <link rel="stylesheet" href="styles.css?v=20261221a" />
+  <link rel="stylesheet" href="styles.css?v=20261224a" />
 </head>
 <body class="plan-active">
 <div id="app">
@@ -29,7 +29,7 @@
     <p class="sync-hint">PAT stays on this device — connect the <strong>same</strong> private repo on phone and desktop: <code>task-brain-data</code> on the published site, <code>task-brain-data-staging</code> on staging and every other address (Contents: Read and write). On open, the app pulls before it can push, so one device cannot overwrite the other with stale local data. Tap the title to open or close this panel. A token saved on another address (the published site, or a different port) is not on this page.</p>
     <div class="sync-grid">
       <label>GitHub token<input type="password" id="su-token" placeholder="fine-grained PAT" autocomplete="off" /></label>
-      <label>Owner<input type="text" id="su-owner" placeholder="Rumi-Shamz" /></label>
+      <label>Owner<input type="text" id="su-owner" placeholder="your GitHub username" /></label>
       <label>Repo<input type="text" id="su-repo" placeholder="task-brain-data" /></label>
     </div>
     <div class="sync-actions">
@@ -39,8 +39,8 @@
       <button type="button" class="btn" data-click="ghDisconnect">Disconnect</button>
       <button type="button" class="btn" data-click="toggleSyncPanel" data-args='[false]'>Close</button>
     </div>
-    <p id="sync-msg" class="sync-msg"></p>
-    <p class="sync-hint">Reconnect: Owner <code>Rumi-Shamz</code>, Repo <code>task-brain-data</code> (published site) or <code>task-brain-data-staging</code> (anywhere else), then Connect &amp; pull.</p>
+    <p id="sync-msg" class="sync-msg" role="status"></p>
+    <p class="sync-hint">Reconnect: Owner is the GitHub account that holds the data repo, Repo <code>task-brain-data</code> (published site) or <code>task-brain-data-staging</code> (anywhere else), then Connect &amp; pull.</p>
   </div>
 
   <!-- Organize (phase id "plan" is the old name, kept for links and saved state) -->
@@ -71,7 +71,7 @@
           <button class="btn" data-click="toggleBulk">Cancel</button>
         </div>
       </div>
-      <p class="bulk-hint" id="week-plan-msg"></p>
+      <p class="bulk-hint" id="week-plan-msg" tabindex="-1"></p>
       <div id="week-plan-report" class="import-report-wrap"></div>
       <div id="import-health"></div>
     </div>
@@ -228,10 +228,11 @@
   <footer class="app-footer">
     <span id="sync-status" class="sync-status" aria-live="polite"></span>
     <a id="report-bug" class="report-bug" href="https://github.com/Solo-Pr3neur/task-brain/issues/new" target="_blank" rel="noopener">Report a bug</a>
+    <a class="report-bug" href="https://github.com/Solo-Pr3neur/task-brain" target="_blank" rel="noopener">Source (AGPL-3.0)</a>
   </footer>
 </div>
 
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
-<script type="module" src="js/app.js?v=20261223a"></script>
+<script type="module" src="js/app.js?v=20261225a"></script>
 </body>
 </html>

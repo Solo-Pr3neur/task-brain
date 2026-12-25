@@ -16,7 +16,7 @@ export {
   domainFromName, parseWho, IMPORT_FIELDS, csvRowsToItems, parseCsvText,
 } from './import-rows.js';
 export { validateAndBuildItems } from './import-validate.js';
-export { importDuplicateAction } from './import-report.js';
+export { importDuplicateAction, importReportClose } from './import-report.js';
 
 /** The "Week of" picker next to Import week plan; falls back to defaultImportMonday(). */
 export function weekMondayForImport() {
