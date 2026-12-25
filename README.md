@@ -105,3 +105,9 @@ No build step and no dependencies. Serve the folder with any static server. Test
 ```
 node --test tests/*.test.mjs
 ```
+
+## Licence
+
+[AGPL-3.0](LICENSE), version 3 only. Copyright (c) 2026 Dimitar Anastasov. Third-party files are listed in [NOTICE](NOTICE).
+
+If you host a modified copy for others, the licence requires you to offer them its source: point the **Source** link at the foot of the app to your own code.
