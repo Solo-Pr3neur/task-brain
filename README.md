@@ -2,7 +2,7 @@
 
 Beta. Hosted day planner for use across devices. This month is for living with the current app and finding problems. The items under Planned are in scope after that, target end of November 2026.
 
-Vanilla HTML/CSS/JS on GitHub Pages. No build step. Open https://shijin.anastasov.eu/ on each device (the old https://rumi-shamz.github.io/task-brain/ address redirects there). Do not clone this repo to use the app, and do not put it on your GitHub account.
+Vanilla HTML/CSS/JS on GitHub Pages. No build step. Open https://shijin.anastasov.eu/ on each device. Do not clone this repo to use the app, and do not put it on your GitHub account.
 
 Your data lives in a **private GitHub repo you create**. The app reads and writes `data.json` there with a fine-grained PAT. The token stays in the browser on that device.
 
@@ -61,12 +61,13 @@ The app cannot run agents: it is a static page, and no keys go in the browser. A
 Set up, on the desktop, from the checkout the service should run from (needs `node`, `gh auth login`, and `claude` signed in):
 
 ```bash
-scripts/agent-runner/install.sh                 # timer + ~/.config/task-brain-agent/env (models, limits)
+TB_DATA_OWNER="$(gh api user --jq .login)" scripts/agent-runner/install.sh   # first install: your account owns the data repo
+scripts/agent-runner/install.sh                 # update: keeps ~/.config/task-brain-agent/env (data repo, models, limits)
 node scripts/agent_runner.mjs --dry-run         # what is due now
 node scripts/agent_runner.mjs --status          # runner state and recent runs
 journalctl --user -u task-brain-agent -f        # logs
 scripts/agent-runner/install.sh --remove        # stop it
-scripts/agent-runner/install.sh --staging       # second timer for task-brain-data-staging (own settings and clone)
+TB_DATA_OWNER="$(gh api user --jq .login)" scripts/agent-runner/install.sh --staging   # second timer for task-brain-data-staging (own settings and clone)
 ```
 
 Staging and production each get their own runner, so assistant work tried on staging runs against the staging data. Both use the same Claude plan, so staging tests count towards its limits.
@@ -79,7 +80,7 @@ Replace `2026-W42` below with the ISO week you are planning (an example, not the
 2. After the session: `node scripts/extract_week.mjs transcript.txt --data data.json --week 2026-W42` writes a validated `week-2026-W42.json`. Import it on **Organize**.
 3. **Import accuracy** on Organize counts tasks corrected or deleted by hand after each import. v2 is done at 0 for three weeks in a row.
 
-The **Extract week plan** GitHub Action does the same in the cloud, but only for the repository's owner: it is wired to `Rumi-Shamz/task-brain-data` (read `transcripts/week-<week>.txt` and `data.json`, commit results to `weeks/`) and needs the `DATA_REPO_TOKEN` and `ANTHROPIC_API_KEY` secrets on this repo. It does not work against a different data repository; anyone else should run the script locally as above.
+The **Extract week plan** GitHub Action does the same in the cloud, but only for the repository's owner: it uses `task-brain-data` under the account named by the `DATA_REPO_OWNER` secret (read `transcripts/week-<week>.txt` and `data.json`, commit results to `weeks/`) and needs the `DATA_REPO_OWNER`, `DATA_REPO_TOKEN` and `ANTHROPIC_API_KEY` secrets on this repo. It does not work against a different data repository; anyone else should run the script locally as above.
 
 Model: `ANTHROPIC_API_KEY` (default `claude-opus-5-5`), or a local model with `LLM_PROVIDER=ollama LLM_MODEL=qwen2.5:7b`. Compare models with `node scripts/eval_extract.mjs --cases <dir>` (a case is `transcript.txt` + a hand-corrected `expected.json`; keep real cases in the private repo).
 
