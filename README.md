@@ -38,7 +38,7 @@ You are setting up a user. They already use https://shijin.anastasov.eu/. Do not
 2. Create a private data repo on **their** account. Any name except `task-brain` (the app rewrites that name). `task-brain-data` is fine.
    `gh repo create task-brain-data --private --confirm`
 3. Open https://github.com/settings/personal-access-tokens/new and have the user create a fine-grained PAT: only that repo, **Contents: Read and write**. They copy the token once. Do not commit it, and do not put it in this app repo.
-4. On each device they will use, open https://shijin.anastasov.eu/. Triple-tap **Day Planner**. Set **their** owner, **their** data repo, and the PAT. Leave the defaults (`Rumi-Shamz` / `task-brain-data`) only if this is that account. **Connect & pull**.
+4. On each device they will use, open https://shijin.anastasov.eu/. Triple-tap **Day Planner**. Set **their** owner, **their** data repo (`task-brain-data` if they kept that name), and the PAT. There is no default owner. **Connect & pull**.
 5. Confirm the sync line leaves "Local only" and a pull or first push succeeds. An empty repo is normal: **Push save** creates `data.json`.
 
 Same owner, same repo, a PAT for that repo, on every device.
