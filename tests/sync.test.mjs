@@ -141,3 +141,65 @@ test('checking a task off records when, and un-checking records that too', async
   setTaskDone(t, false, '2026-10-29T12:00:00Z');
   assert.deepEqual([t.done, t.status, t.doneAt, t.doneChangedAt], [false, 'todo', null, '2026-10-29T12:00:00Z']);
 });
+
+test('a device with a saved owner keeps syncing', async () => {
+  const S = await import('../js/sync.js');
+  store.clear();
+  store.set('tb-gh-token', 'x'); store.set('tb-gh-owner', 'Saved-Owner'); store.set('tb-gh-repo', 'data');
+  state.syncGate = 'local';
+  setDirty(false);
+  fakeGithub({ version: 11, tasks: [normalizeTask({ id: 'r', name: 'Remote' })], yearRhythm: seedYearRhythm('2026-01-05') });
+  const api = globalThis.fetch;
+  const urls = [];
+  globalThis.fetch = (url, opts) => { urls.push(url); return api(url, opts); };
+
+  const res = await S.bootSync();
+
+  assert.equal(res.ok, true);
+  assert.equal(S.needsOwner(), false);
+  assert.equal(store.get('tb-gh-owner'), 'Saved-Owner');
+  assert.match(urls[0], /\/repos\/Saved-Owner\/data\/contents\/data\.json$/);
+  assert.equal(state.tasks[0].name, 'Remote');
+});
+
+test('a device with no saved owner is asked for it and loses nothing', async () => {
+  const S = await import('../js/sync.js');
+  store.clear();
+  store.set('tb-gh-token', 'x'); store.set('tb-gh-repo', 'data');
+  state.syncGate = 'local';
+  applyPersistPayload({ version: 11, tasks: [normalizeTask({ id: 'l', name: 'Only on this device' })], yearRhythm: seedYearRhythm('2026-01-05') });
+  setDirty(false);                         // as after its last save through the old built-in owner
+
+  const el = () => ({ value: '', textContent: '', className: '', style: { display: 'none' } });
+  const page = Object.fromEntries(['sync-panel', 'sync-msg', 'sync-status', 'su-token', 'su-owner', 'su-repo'].map(id => [id, el()]));
+  const noPage = globalThis.document;
+  globalThis.document = { getElementById: id => page[id] || null };
+  try {
+    let calls = 0;
+    globalThis.fetch = async () => { calls++; throw new Error('must not call GitHub without an owner'); };
+
+    const boot = await S.bootSync();
+
+    assert.equal(boot.reason, 'no-owner');
+    assert.equal(calls, 0);
+    assert.equal(S.ghCfg().owner, '', 'no built-in owner');
+    assert.equal(page['sync-panel'].style.display, 'block', 'the sync panel opens');
+    assert.equal(page['sync-msg'].textContent, S.OWNER_NEEDED_MSG);
+    assert.equal(page['sync-status'].textContent, 'Owner needed');
+    assert.equal(page['su-token'].value, 'x', 'the token is kept');
+    assert.equal(state.tasks[0].name, 'Only on this device');
+
+    const remote = fakeGithub({ version: 11, tasks: [normalizeTask({ id: 'r', name: 'Remote' })], yearRhythm: seedYearRhythm('2026-01-05') });
+    page['su-owner'].value = 'me';
+    S.ghConnect();
+    await new Promise(r => setTimeout(r, 20));
+
+    const both = ['Only on this device', 'Remote'];
+    assert.deepEqual(state.tasks.map(t => t.name).sort(), both, 'merged, not replaced');
+    assert.deepEqual(remote.payload.tasks.map(t => t.name).sort(), both, 'and saved back');
+    assert.equal(isDirty(), false);
+  } finally {
+    globalThis.document = noPage;
+    clearTimeout(state.ghPushTimer);
+  }
+});
