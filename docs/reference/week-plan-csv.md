@@ -16,7 +16,7 @@ One row per task. Leave a cell empty rather than guessing. Quote any cell that c
 | Column | Required | Allowed values | Notes |
 |---|---|---|---|
 | Key word | yes | short task name | 2–6 words, starts with a verb where possible |
-| Domain | yes | one of the owner's domains, as named in the app | Exactly one. Ask for the list if you were not given it |
+| Domain | yes | one of the owner's domains, as named in the app | Exactly one. Ask for the list if you were not given it. A name the app doesn't know becomes a new domain |
 | Project | yes | free text | Reuse the exact same project name for related tasks |
 | Priority | yes | `0` `1` `2` `3` | 3 = highest |
 | Timepressure | no | `urgent`, `important`, or empty | `urgent` marks the task as blocking |

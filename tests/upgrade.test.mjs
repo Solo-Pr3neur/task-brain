@@ -71,7 +71,7 @@ test('every way the weekly CSV writes a domain still works', () => {
     const r = resolveDomainProject(cell);
     assert.deepEqual([r.domain, r.project, r.warnings], [domain, project || null, []], cell);
   }
-  assert.match(resolveDomainProject('Beekeeping').warnings[0], /not known/);
+  assert.equal(resolveDomainProject('Beekeeping').unknown, 'Beekeeping');
   assert.equal(domainFromName('Swing Buzz: Bus rental').project, 'Swing Buzz');
   assert.equal(domainFromName('Dev meeting'), null, 'an everyday word is not a domain');
 });
@@ -101,4 +101,41 @@ test('domains can be renamed and added, in any alphabet', () => {
   assert.equal(domainFromName('Здраве: зъболекар').domain, b.id);
   applyPersistPayload(clone(getPersistPayload()));
   assert.deepEqual(labels(), ['Studio', 'Personal', 'Семейство', 'Здраве']);
+});
+
+const { validateAndBuildItems, commitImportedTasks, csvRowsToItems, parseCsvText } = await import('../js/import-plan.js');
+const PLAN = ['Key word,Domain,Priority,Timepressure,allotted time,allotted day,length,sessions,Description',
+  'Boss meeting,Dorst,3.0,urgent,Morning,Monday,60.0,1.0,', 'Dorst terms ✕,,,,,,,,', 'Rent bus,Swing Society,2,,,,30,1,',
+  'Swing plan,swingsociety,2,,,,30,1,', 'Read,Personal,1,,,,30,1,', ',Ghost,,,,,,,'].join('\n');
+const importPlan = () => { const r = validateAndBuildItems(csvRowsToItems(parseCsvText(PLAN))); commitImportedTasks(r.tasks, r.rows); return r; };
+
+test('a new user importing a plan gets its domains, not projects under Personal', () => {
+  store.clear();
+  applyPersistPayload({ version: 20, customDomains: defaultDomains(), tasks: [] });
+  const { rows } = importPlan();
+  assert.deepEqual(labels(), ['Work', 'Personal', 'Dorst', 'Swing Society']);
+  assert.deepEqual(state.tasks.map(t => D.domainLabel(t.domain)), ['Dorst', 'Dorst', 'Swing Society', 'Swing Society', 'Personal']);
+  assert.deepEqual(rows.filter(r => /New domain/.test(r.message)).map(r => r.message), ['New domain added ("Dorst")', 'New domain added ("Swing Society")']);
+});
+
+test('that device connecting to the synced plan later does not double the domains', () => {
+  const local = clone(getPersistPayload());                       // from the test above: ids dorst, swing-society
+  applyPersistPayload(mergePayloads(local, upgradePayload(clone(OWNER))));
+  assert.equal(labels().filter(l => l === 'Dorst').length, 1);
+  assert.equal(labels().filter(l => l === 'Swing Society').length, 1);
+  assert.equal(state.tasks.find(t => t.name === 'Boss meeting').domain, 'Dorst');
+  assert.equal(state.tasks.find(t => t.name === 'Rent bus').domain, 'SwingSociety');
+  assert.ok(state.projects.every(p => p.domains.every(d => D.allDomains().some(x => x.id === d))));
+  const once = clone(getPersistPayload());
+  applyPersistPayload(mergePayloads(once, local));
+  assert.equal(labels().filter(l => l === 'Dorst').length, 1, 'also after a stale copy comes back');
+});
+
+test('a misspelled domain can be merged into the right one', () => {
+  applyPersistPayload({ version: 20, customDomains: [...defaultDomains(), { id: 'wrok', label: 'Wrok' }], tasks: [{ id: 'a', name: 'a', domain: 'wrok' }] });
+  assert.equal(D.mergeDomain('wrok', 'Work'), true);
+  assert.equal(state.tasks[0].domain, 'Work');
+  assert.deepEqual(labels(), ['Work', 'Personal']);
+  assert.equal(resolveDomainProject('Wrok').domain, 'Work');
+  assert.equal(D.mergeDomain('Personal', 'Work'), false, 'Personal always exists');
 });

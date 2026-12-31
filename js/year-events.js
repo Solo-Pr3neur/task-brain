@@ -5,7 +5,7 @@
 import { state, esc, uid, formatHHMM, parseHHMM, todayYmd, WEEKDAY_SHORT } from './state.js';
 import { deps } from './deps.js';
 import { dayBlocks, activityRules } from './blocks.js';
-import { allDomains, domainColor, domainLabel, domainStyleVar, renameDomain, setDomainColor } from './domains.js';
+import { allDomains, domainColor, domainLabel, domainStyleVar, findDomain, mergeDomain, renameDomain, setDomainColor } from './domains.js';
 import { projectsInDomain } from './projects.js';
 import { FREQS, describeRepeat, monthlyChoices, normalizeRepeat } from './recurring.js';
 import { parseIcs, eventsToSeries, seriesToIcs } from './ics.js';
@@ -211,7 +211,12 @@ export function removeSeries(id) {
 }
 
 export function renameDomainFromInput(domainId, label) {
-  renameDomain(domainId, label);
+  const other = findDomain(label);
+  // Typing the name of another domain is how a misspelled one from an import is put right.
+  if (other && !other.project && other.domain !== domainId && domainId !== 'Personal') {
+    const question = `"${domainLabel(other.domain)}" already exists. Move everything from "${domainLabel(domainId)}" into it? This can't be undone.`;
+    if (confirm(question)) mergeDomain(domainId, other.domain);
+  } else renameDomain(domainId, label);
   rerender();
 }
 export function setDomainColorFromInput(domainId, color) {
