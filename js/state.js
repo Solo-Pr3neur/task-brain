@@ -24,6 +24,8 @@ export {
 // Shared mutable app state
 export const state = {
   tasks: [],
+  /** Loose notes (js/notes.js). */
+  notes: [],
   groups: [],
   groupCounter: 0,
   /** Organize: the task picked to sort next, the one open for editing, and the tab to go back to after. */

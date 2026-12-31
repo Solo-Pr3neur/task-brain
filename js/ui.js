@@ -53,8 +53,9 @@ export function switchPhase(phase) {
 }
 
 export function clearAll() {
-  if (!confirm('Clear all tasks and start fresh?')) return;
+  if (!confirm('Clear all tasks and notes and start fresh?')) return;
   state.tasks = [];
+  state.notes = [];
   state.groups = [];
   state.groupCounter = 0;
   state.schedule = [];

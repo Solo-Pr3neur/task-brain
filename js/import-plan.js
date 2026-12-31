@@ -35,7 +35,10 @@ export function renderImportWeek() {
   if (!el) return;
   const mon = weekMondayForImport();
   const short = d => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
-  el.textContent = `Week ${Number(isoWeek(mon).slice(-2))} · ${short(mon)} to ${short(addDaysLocal(mon, 6))}`;
+  const label = d => `Week ${Number(isoWeek(d).slice(-2))}`;
+  el.textContent = `${label(mon)} · ${short(mon)} to ${short(addDaysLocal(mon, 6))}`;
+  const out = document.getElementById('export-week');
+  if (out) out.textContent = `${label(addDaysLocal(mon, -7))}: done, slipped and still open`;
 }
 
 /**
@@ -171,6 +174,7 @@ export function renderImportHealth() {
 export function importWeeklyPlanFile(input) {
   const file = input && input.files && input.files[0];
   if (!file) return;
+  document.getElementById('more-menu')?.hidePopover?.();
   const msg = document.getElementById('week-plan-msg');
   if (msg) { msg.textContent = 'Reading ' + file.name + '…'; msg.classList.remove('err'); }
   const name = file.name.toLowerCase();

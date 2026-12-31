@@ -1,6 +1,6 @@
 /** 01 Organize — single-screen triage + batches + merge projects. */
 import {
-  state, esc, newTask, isTopLevelTask,
+  state, esc, isTopLevelTask,
 } from './state.js';
 import { domainLabel, normalizeDomainId } from './domains.js';
 import {
@@ -15,6 +15,7 @@ import { singleCardHTML, commitSchedule, decidedFields } from './plan-card.js';
 import { ensureSubtasks, takeFocusSubtaskId } from './plan-subtasks.js';
 import { act } from './actions.js';
 import { renderSomedayPanel } from './someday.js';
+import { renderNotes } from './notes.js';
 
 export {
   planToggleDraining, planAddBuffer, planRemoveBuffer,
@@ -150,33 +151,7 @@ export function markTriaged(t) {
   if (t) t.triaged = true;
 }
 
-export function addSingleOnEnter(e) { if (e.key === 'Enter') addSingle(); }
-
-export function addSingle() {
-  const inp = document.getElementById('single-input');
-  const val = inp && inp.value.trim();
-  if (!val) return;
-  state.tasks.push(newTask(val));
-  if (inp) inp.value = '';
-  deps.save();
-  renderPlan();
-}
-
-export function toggleBulk() {
-  const el = document.getElementById('bulk-area');
-  if (!el) return;
-  el.style.display = el.style.display === 'none' ? 'block' : 'none';
-}
-
-export function importBulk() {
-  const lines = (document.getElementById('bulk-input')?.value || '').split('\n').map(l => l.trim()).filter(Boolean);
-  lines.forEach(name => state.tasks.push(newTask(name)));
-  const bulk = document.getElementById('bulk-input');
-  if (bulk) bulk.value = '';
-  toggleBulk();
-  deps.save();
-  renderPlan();
-}
+export { addSingleOnEnter, addSingle, addPaste, openBulk, closeBulk, bulkCount, importBulk, pickPlanFile, quickAdd, quickAddOnEnter, quickKind } from './quick-add.js';
 
 export function deleteTask(id) {
   state.tasks.forEach(t => { if (t.parentId === id) t.parentId = null; });
@@ -424,6 +399,7 @@ export function renderPlan() {
   ensureProjectsMigrated();
   ensureGroups();
   renderPlanWizard();
+  renderNotes();
   renderSomedayPanel();
   renderMergePanel();
   renderImportHealth();

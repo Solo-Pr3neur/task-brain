@@ -215,7 +215,7 @@ test('a legacy skill becomes an open hypothesis with no lens', () => {
   assert.equal(h.status, 'open');
 });
 
-test('v16 data loads with empty Develop and keeps skills; v18 round-trips', () => {
+test('v16 data loads with empty Develop and keeps skills; the current version round-trips', () => {
   applyPersistPayload({ version: 16, tasks: [], skills: [{ id: 's', name: 'SQL', utility: 'high', timeToLearn: 'low' }] });
   assert.deepEqual(state.developHypotheses, []);
   assert.equal(state.developSettings.weeklyMinutes, 480);
@@ -223,7 +223,7 @@ test('v16 data loads with empty Develop and keeps skills; v18 round-trips', () =
   ensureDevelop();
   addHypothesis({ text: 'Interview nerves' });
   const p = getPersistPayload();
-  assert.equal(p.version, 18);
+  assert.equal(p.version, 19);
   applyPersistPayload(JSON.parse(JSON.stringify(p)));
   assert.equal(state.developHypotheses[0].text, 'Interview nerves');
 });

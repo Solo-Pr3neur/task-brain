@@ -9,7 +9,7 @@
   <title>Day Planner</title>
   <!-- Before the first paint, so a picked theme doesn't flash (js/theme.js). -->
   <script>try { const t = localStorage.getItem('tb-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}</script>
-  <link rel="stylesheet" href="styles.css?v=20261231b" />
+  <link rel="stylesheet" href="styles.css?v=20270101a" />
 </head>
 <body class="plan-active">
 <div id="app">
@@ -43,42 +43,54 @@
     </div>
     <p id="sync-msg" class="sync-msg" role="status"></p>
     <p class="sync-hint">Reconnect: Owner is the GitHub account that holds the data repo, Repo <code>task-brain-data</code> (published site) or <code>task-brain-data-staging</code> (anywhere else), then Connect &amp; pull.</p>
+    <h3>A copy of your plan</h3>
+    <p class="sync-hint">One file with everything. Use it as a backup, or to move your plan to another device.</p>
+    <div class="sync-actions">
+      <button type="button" class="btn" data-click="copySave">Save a copy</button>
+      <button type="button" class="btn" data-click="copyPick">Load a copy</button>
+      <input type="file" id="copy-file" accept=".json,application/json" hidden data-change="copyChosen" data-change-args='["$el"]' />
+    </div>
+    <div id="copy-box" class="copy-box" role="status"></div>
   </div>
 
   <!-- Organize (phase id "plan" is the old name, kept for links and saved state) -->
   <div id="phase-plan" class="phase active">
     <div class="input-area">
-      <div class="organize-toolbar">
-        <div class="import-week-pick" role="group" aria-label="Week the import goes to">
-          <button type="button" class="btn" data-click="importWeekStep" data-args='[-1]' aria-label="Week before">‹</button>
-          <span id="import-week" aria-live="polite"></span>
-          <button type="button" class="btn" data-click="importWeekStep" data-args='[1]' aria-label="Week after">›</button>
-        </div>
-        <div class="organize-actions">
-          <button class="btn" data-click="toggleBulk">Bulk add</button>
-          <label class="btn file-btn">
-            Import plan
-            <input type="file" id="week-plan-file" accept=".json,.csv,.xlsx,.xls" hidden data-change="importWeeklyPlanFile" data-change-args='["$el"]' />
-          </label>
-          <button class="btn" data-click="exportWeekReview" title="Markdown review of the week before the one shown: done, slipped, still open. Add it to the planning conversation.">Export review</button>
-        </div>
-      </div>
       <div class="input-row add-row">
-        <input type="text" id="single-input" placeholder="Add a task" aria-label="New task" data-keydown="addSingleOnEnter" data-keydown-args='["$event"]' />
+        <input type="text" id="single-input" placeholder="Add a task, or paste a list" aria-label="New task" data-keydown="addSingleOnEnter" data-keydown-args='["$event"]' data-paste="addPaste" data-paste-args='["$event"]' />
         <button class="btn primary" data-click="addSingle">Add</button>
+        <button type="button" class="btn more-btn" popovertarget="more-menu" aria-label="More: several tasks, import, export">⋯</button>
       </div>
-      <div id="bulk-area" style="display:none;">
-        <p class="bulk-hint">One task per line.</p>
-        <textarea id="bulk-input" placeholder="Fix login bug&#10;Update README&#10;Write tests for auth module"></textarea>
-        <div style="margin-top:6px;display:flex;gap:6px;">
-          <button class="btn primary" data-click="importBulk">Add tasks</button>
-          <button class="btn" data-click="toggleBulk">Cancel</button>
+      <div id="more-menu" class="more-menu" popover aria-label="More ways to add">
+        <button type="button" class="menu-item" data-click="openBulk"><strong>Add several tasks</strong><span>One per line</span></button>
+        <div class="menu-group">
+          <button type="button" class="menu-item" data-click="pickPlanFile"><strong>Import a week plan</strong><span>CSV, Excel or JSON, into:</span></button>
+          <input type="file" id="week-plan-file" accept=".json,.csv,.xlsx,.xls" hidden data-change="importWeeklyPlanFile" data-change-args='["$el"]' />
+          <div class="import-week-pick" role="group" aria-label="Week the import goes to">
+            <button type="button" class="btn" data-click="importWeekStep" data-args='[-1]' aria-label="Week before">‹</button>
+            <span id="import-week" aria-live="polite"></span>
+            <button type="button" class="btn" data-click="importWeekStep" data-args='[1]' aria-label="Week after">›</button>
+          </div>
+        </div>
+        <button type="button" class="menu-item" data-click="exportWeekReview"><strong>Export the review</strong><span id="export-week">Done, slipped and still open</span></button>
+      </div>
+      <div id="bulk-area" hidden>
+        <label class="bulk-hint" for="bulk-input">One task per line.</label>
+        <textarea id="bulk-input" data-input="bulkCount" placeholder="Fix login bug&#10;Update README&#10;Write tests for auth module"></textarea>
+        <div class="bulk-actions">
+          <button class="btn primary" id="bulk-add" data-click="importBulk">Add tasks</button>
+          <button class="btn" data-click="closeBulk">Cancel</button>
         </div>
       </div>
       <p class="bulk-hint" id="week-plan-msg" tabindex="-1"></p>
       <div id="week-plan-report" class="import-report-wrap"></div>
     </div>
     <div id="plan-wizard" class="plan-wizard"></div>
+    <details class="dash-extras organize-backlog" open>
+      <summary id="notes-summary">Notes</summary>
+      <p class="notes-msg" id="notes-msg" role="status"></p>
+      <div id="notes-panel"></div>
+    </details>
     <details class="dash-extras organize-backlog" open>
       <summary id="someday-summary">Backlog</summary>
       <div id="someday-panel" class="someday-panel"></div>
@@ -232,15 +244,42 @@
     <p class="mobile-only-note">Recurring events and the year setup are edited on a computer.</p>
   </div>
 
+  <!-- Add a task or a note from any tab without leaving it. -->
+  <button type="button" id="quick-add-btn" class="quick-add-btn" popovertarget="quick-add" aria-label="Add a task or a note">+</button>
+  <div id="quick-add" class="quick-add" popover role="dialog" aria-label="Add a task or a note">
+    <div class="seg quick-kind" role="radiogroup" aria-label="What to add">
+      <label><input type="radio" name="quick-kind" value="task" checked data-change="quickKind" data-change-args='["$value"]' /><span>Task</span></label>
+      <label><input type="radio" name="quick-kind" value="note" data-change="quickKind" data-change-args='["$value"]' /><span>Note</span></label>
+    </div>
+    <div class="input-row add-row">
+      <input type="text" id="quick-input" placeholder="Add a task" aria-label="New task" autofocus data-keydown="quickAddOnEnter" data-keydown-args='["$event"]' />
+      <textarea id="quick-note" rows="3" placeholder="A thought, an idea, a link" aria-label="New note" hidden data-keydown="quickAddOnEnter" data-keydown-args='["$event"]'></textarea>
+      <button type="button" class="btn primary" data-click="quickAdd">Add</button>
+    </div>
+    <p class="quick-msg" id="quick-msg" role="status"></p>
+  </div>
+
+  <div id="report-box" class="quick-add report-box" popover role="dialog" aria-labelledby="report-title">
+    <h3 id="report-title">Report a problem</h3>
+    <p>Your mail app opens with the app version, browser and last errors filled in. Nothing from your plan is added.</p>
+    <div class="report-actions">
+      <a id="report-email" class="btn primary" href="mailto:shijin@anastasov.eu">Write an email</a>
+      <button type="button" id="report-copy" class="btn">Copy report</button>
+    </div>
+    <p>To <strong>shijin@anastasov.eu</strong>, or as a <a id="report-github" href="https://github.com/Solo-Pr3neur/task-brain/issues/new" target="_blank" rel="noopener">GitHub issue</a>, which everyone can read.</p>
+    <p class="quick-msg" id="report-msg" role="status"></p>
+  </div>
+
   <footer class="app-footer">
     <span id="sync-status" class="sync-status" aria-live="polite"></span>
+    <button type="button" class="report-bug theme-toggle" data-click="openData">Your data</button>
     <button type="button" id="theme-toggle" class="report-bug theme-toggle" data-click="cycleTheme" title="Auto follows the device">Theme: auto</button>
-    <a id="report-bug" class="report-bug" href="https://github.com/Solo-Pr3neur/task-brain/issues/new" target="_blank" rel="noopener">Report a bug</a>
+    <button type="button" class="report-bug theme-toggle" popovertarget="report-box">Report a problem</button>
     <a class="report-bug" href="https://github.com/Solo-Pr3neur/task-brain" target="_blank" rel="noopener">Source (AGPL-3.0)</a>
   </footer>
 </div>
 
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
-<script type="module" src="js/app.js?v=20261231b"></script>
+<script type="module" src="js/app.js?v=20270101a"></script>
 </body>
 </html>
