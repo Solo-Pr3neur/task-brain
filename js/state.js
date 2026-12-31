@@ -30,8 +30,9 @@ export const state = {
   planPickId: null,
   planEditId: null,
   planEditBack: null,
-  /** Act → Needs you: the item whose details are open. */
+  /** Act: the item whose details are open, in Needs you and on the board. */
   needsOpenId: null,
+  boardOpenId: null,
   dashActivityFilter: 'all',
   dashEditId: null,
   customDomains: [],

@@ -10,10 +10,11 @@ import {
 } from './domains.js';
 import { ACTIVITIES, getProject } from './projects.js';
 import { deps } from './deps.js';
-import { openDashEdit, renderDashEditSheet } from './dashboard-edit.js';
+import { renderDashEditSheet } from './dashboard-edit.js';
 import { doneBoxHTML, deferButtonHTML } from './defer.js';
 import { blockersOf, isLocked } from './outcome.js';
 import { actOn, act, stop } from './actions.js';
+import { taskDetailsHTML } from './task-details.js';
 
 export function chipHTML(t) {
   return boardRowHTML(t);
@@ -58,25 +59,40 @@ export function boardRowHTML(t, { nested = false, showActivity = false, day = fa
   const scheduled = !!(t.start && t.date);
   const running = !!t.timerStartedAt;
   const meta = metaLineHTML(t, { showActivity, day });
+  const open = state.boardOpenId === t.id;
+  // The text has the button role but is no <button>: Firefox can't start a drag from one.
   return `<div class="board-row ${nested ? 'board-row-child' : ''} ${scheduled ? 'scheduled' : ''} ${t.done ? 'done' : ''} ${!t.done && isLocked(t) ? 'locked' : ''} ${running ? 'timer-running' : ''}"
       draggable="true" data-id="${t.id}"
       ${actOn('dragstart', 'dashChipDragStart', '$event')} ${actOn('dragend', 'dashChipDragEnd', '$event')}
       ${act('dashRowClick', '$event',t.id)}>
     <div class="board-row-main">
-      <div class="board-row-text">
-        <span class="board-row-name">${domainDotHTML(taskDomain(t))}${esc(t.name)}</span>
+      <div class="board-row-text" role="button" tabindex="0" aria-expanded="${open}" ${actOn('keydown', 'boardRowKey', '$event', t.id)}>
+        <span class="board-row-name">${domainDotHTML(taskDomain(t))}${esc(t.name)}<span class="chevron" aria-hidden="true"></span></span>
         ${meta ? `<span class="board-row-meta">${meta}</span>` : ''}
       </div>
     </div>
     <div class="board-row-controls card-actions"${stop('pointerdown', 'click')}>
       ${chipControlsHTML(t)}${doneBoxHTML(t)}${deferButtonHTML(t)}
     </div>
-  </div>`;
+  </div>${open ? taskDetailsHTML(t) : ''}`;
 }
 
 export function dashRowClick(e, id) {
   if (e.target.closest('input, button, .chip-actions, .board-row-controls')) return;
-  openDashEdit(id);
+  toggleBoardRow(id);
+}
+
+export function boardRowKey(e, id) {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  e.preventDefault();
+  toggleBoardRow(id);
+}
+
+/** One row open at a time. The board is redrawn, so the keyboard goes back to the row that was pressed. */
+function toggleBoardRow(id) {
+  state.boardOpenId = state.boardOpenId === id ? null : id;
+  deps.renderProjectBoard();
+  document.querySelector(`#dash-board-panel .board-row[data-id="${CSS.escape(id)}"] .board-row-text`)?.focus({ preventScroll: true });
 }
 
 export function setDashActivityFilter(id) {
@@ -243,7 +259,7 @@ export function renderProjectBoard() {
   if (inboxEl) {
     inboxEl.innerHTML = inbox.length
       ? inbox.map(t => boardRowHTML(t)).join('')
-      : '<div class="dash-inbox-empty">Tasks without a domain land here. Click a row to edit, or drag onto the day calendar to schedule.</div>';
+      : '<div class="dash-inbox-empty">Tasks without a domain land here. Click a row for details, or drag onto the day calendar to schedule.</div>';
   }
   const toggle = document.getElementById('hide-done-toggle');
   if (toggle) toggle.checked = state.hideDone;
