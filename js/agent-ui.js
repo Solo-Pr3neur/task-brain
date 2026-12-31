@@ -2,6 +2,7 @@
 import { state, esc, uid, newTask, toggleTaskDone } from './state.js';
 import { ghReadJson, ghConnected } from './sync.js';
 import { deps } from './deps.js';
+import { renderWhenIdle } from './idle-render.js';
 import { describeRepeat } from './recurring.js';
 import {
   WORKERS, RESULTS_PATH, normalizeErrand, runsFor, taskAgentStatus, errandDueToday, errandRunKey, localYmd,
@@ -114,6 +115,27 @@ function runDetailsHTML(run, open) {
 
 /* ---------- one-time tasks (assignee: ai) ---------- */
 
+/** Who runs it can change at any time: before the first run, or for the next one. */
+function workerPickHTML(t, s) {
+  return `<div class="agent-worker" role="group" aria-label="Runs on">
+      <span class="someday-meta">${s.state === 'queued' ? 'Runs on' : 'Next run on'}</span>
+      ${WORKERS.map(w => `<button type="button" class="btn ${t.agentWorker === w.id ? 'primary' : ''}" aria-pressed="${t.agentWorker === w.id}"
+        title="${esc(w.hint)}" ${act('agentSetWorker', t.id, w.id)}>${esc(w.label)}</button>`).join('')}
+    </div>`;
+}
+
+/** Pick another assistant. Nothing runs until "Run again" (a queued task just starts on the new one). */
+export function agentSetWorker(id, worker) {
+  const t = state.tasks.find(x => x.id === id);
+  if (!t || !WORKERS.some(w => w.id === worker)) return;
+  // The panel is redrawn: keep feedback that was typed but not sent yet.
+  const fb = document.getElementById(`agent-fb-${id}`);
+  if (fb) t.agentFeedback = fb.value.trim();
+  t.agentWorker = worker;
+  deps.save();
+  deps.renderDashboard();
+}
+
 export function agentTaskRowHTML(t) {
   const s = taskAgentStatus(t, state.agentResults);
   const label = s.state === 'ready' ? '<span class="tag agent-ready">Result ready</span>'
@@ -127,6 +149,7 @@ export function agentTaskRowHTML(t) {
       ${s.state !== 'queued' ? runDetailsHTML(s.run, s.state === 'ready') : ''}
       ${s.state !== 'queued' ? `<textarea class="agent-feedback" id="agent-fb-${esc(t.id)}" rows="2"
         placeholder="Feedback for another run (optional)">${esc(t.agentFeedback || '')}</textarea>` : ''}
+      ${workerPickHTML(t, s)}
       <div class="someday-actions">
         ${s.state === 'ready' ? `<button type="button" class="btn primary" ${act('agentAccept', t.id)}>Accept → done</button>` : ''}
         ${s.state !== 'queued' ? `<button type="button" class="btn" ${act('agentRerun', t.id)}>Run again</button>` : ''}
@@ -253,7 +276,9 @@ export function renderErrandsPanel() {
 }
 
 export function renderAgentPanels() {
-  try { deps.renderDashboard(); } catch (e) { console.warn('render after agent results', e); }
+  renderWhenIdle('dashboard', () => {
+    try { deps.renderDashboard(); } catch (e) { console.warn('render after agent results', e); }
+  });
 }
 
 function showEditor() {

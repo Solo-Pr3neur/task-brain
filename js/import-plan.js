@@ -18,14 +18,11 @@ export {
 export { validateAndBuildItems } from './import-validate.js';
 export { importDuplicateAction, importReportClose } from './import-report.js';
 
-/** The "Week of" picker next to Import week plan; falls back to defaultImportMonday(). */
-export function weekMondayForImport() {
-  const picked = parseYmd(document.getElementById('week-plan-week')?.value || '');
-  return picked ? mondayOnOrBefore(picked) : defaultImportMonday();
-}
+/** The week a CSV lands in: this week Mon to Thu, next week from Friday. A .json plan names its own week. */
+export function weekMondayForImport() { return defaultImportMonday(); }
 
 /**
- * Review of the week before "Week of" as Markdown, for the weekly planning conversation:
+ * Review of the week before the import week as Markdown, for the weekly planning conversation:
  * done, slipped, still open, someday items due. Same text as `extract_week.mjs --prebrief-only`.
  */
 export function exportWeekReview() {
@@ -136,22 +133,18 @@ export function importHealth() {
   });
 }
 
-/** Fill the Week-of picker with the default week the first time Plan renders. */
-export function renderImportWeekHint() {
-  const input = document.getElementById('week-plan-week');
-  if (input && !input.value) input.value = formatYmd(defaultImportMonday());
-}
-
+/** Import accuracy, folded at the end of Organize. */
 export function renderImportHealth() {
-  renderImportWeekHint();
   const el = document.getElementById('import-health');
   if (!el) return;
   const rows = importHealth().slice(0, 6);
+  const box = el.closest('details');
+  if (box) box.hidden = !rows.length;
   el.innerHTML = rows.length
-    ? `<div class="section-label">Import accuracy · goal: 3 weeks in a row with 0 fixes</div>
+    ? `<p class="bulk-hint">Goal: 3 weeks in a row with 0 fixes.</p>
       <ul class="plan-batch-list">${rows.map(r => {
         const what = Object.entries(r.fields).map(([f, n]) => `${f} ×${n}`).join(', ');
-        return `<li><strong>${esc(r.from)}</strong> · ${r.count} imported · ${r.fixed} corrected · ${r.deleted} deleted${what ? ` — ${esc(what)}` : ''}</li>`;
+        return `<li><strong>${esc(r.from)}</strong> · ${r.count} imported · ${r.fixed} corrected · ${r.deleted} deleted${what ? ` (${esc(what)})` : ''}</li>`;
       }).join('')}</ul>`
     : '';
 }

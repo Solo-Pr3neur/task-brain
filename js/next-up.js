@@ -70,7 +70,7 @@ export function renderNextUp() {
         <strong class="now-name">${esc(now.name)}</strong><span class="now-until">until ${formatHHMM(now.end)}</span></span>`
     : `<span class="now-pill idle"><span class="now-label">Now</span><strong class="now-name">Nothing scheduled</strong></span>`;
   const nexts = a.next.map(i => `<span class="next-chip ${i.kind}" style="${domainStyleVar(i.domain)}">
-      <span class="next-time">${formatHHMM(i.start)}</span> ${esc(i.name)} <span class="next-in">${inHowLong(i.start - nowMin)}</span></span>`).join('');
+      <span class="next-time">${formatHHMM(i.start)}</span> <span class="next-name">${esc(i.name)}</span> <span class="next-in">${inHowLong(i.start - nowMin)}</span></span>`).join('');
   const allDay = allDayOnDate(ymd).map(b => `<span class="next-chip event" style="${domainStyleVar(b.domain)}">${esc(b.name)}</span>`).join('');
   el.hidden = false;
   el.innerHTML = `${nowHTML}<span class="next-list">${nexts}${allDay}</span>`;
@@ -84,9 +84,9 @@ export function renderHeaderInfo(d = new Date()) {
   if (!el) return;
   const period = state.yearRhythm ? periodLine(d) : null;
   el.innerHTML = `<span class="hi-date"><span class="hi-day">${WEEKDAY_LONG[d.getDay()]}</span> ${d.getDate()} ${MONTH_SHORT[d.getMonth()]}</span>
-    <strong class="hi-time">${formatHHMM(d.getHours() * 60 + d.getMinutes())}</strong>
-    ${period ? `<span class="hi-period period-${period.kind}"><span class="hi-dot" aria-hidden="true"></span><strong>${esc(period.title)}</strong>
-      <span class="hi-switch">${esc(period.switchText)}</span></span>` : ''}`;
+    <span class="hi-time">${formatHHMM(d.getHours() * 60 + d.getMinutes())}</span>
+    ${period ? `<span class="hi-period period-${period.kind}" title="${esc(period.switchText)}"><span class="hi-dot" aria-hidden="true"></span>${esc(period.title)}</span>
+      <span class="hi-switch">${esc(period.switchText)}</span>` : ''}`;
 }
 
 let tick = null;

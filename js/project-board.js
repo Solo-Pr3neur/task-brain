@@ -2,7 +2,7 @@
 import { IMPORTANCE_LABEL } from './dashboard.js';
 import {
   LANES, parseYmd, esc, chipControlsHTML, state, todayYmd, formatYmd, addDaysLocal, mondayOnOrBefore,
-  isTopLevelTask, childTasksOf, ensureTimerTick,
+  isTopLevelTask, childTasksOf, ensureTimerTick, dayLabel,
 } from './state.js';
 import {
   domainDotHTML, normalizeDomainId, allDomains, domainStyleVar, toggleDomainCollapsed,
@@ -30,14 +30,14 @@ function weekdayShort(ymd) {
 }
 
 /** One quiet line under the task name: project · importance · when · who · slipped · lock. */
-function metaLineHTML(t, { showActivity = false } = {}) {
+function metaLineHTML(t, { showActivity = false, day = false } = {}) {
   const proj = getProject(t.projectId || t.project);
   const parts = [];
   if (showActivity) parts.push(esc(activityLabel(t.activity || t.lane || 'act')));
   if (proj) parts.push(esc(proj.name));
   if (t.lno) parts.push(esc(IMPORTANCE_LABEL[t.lno] || t.lno));
   if (t.date) {
-    const wd = weekdayShort(t.date);
+    const wd = day ? dayLabel(t.date) : weekdayShort(t.date);
     parts.push(t.start ? `${esc(wd)} <span class="num">${esc(t.start)}</span>` : esc(wd));
   }
   if (t.assignee === 'person') parts.push(`→ ${esc(t.delegateTo || 'someone')}${t.delegateVia ? ` (${esc(t.delegateVia)})` : ''}`);
@@ -54,10 +54,10 @@ function metaLineHTML(t, { showActivity = false } = {}) {
   return parts.join(' · ');
 }
 
-export function boardRowHTML(t, { nested = false, showActivity = false } = {}) {
+export function boardRowHTML(t, { nested = false, showActivity = false, day = false } = {}) {
   const scheduled = !!(t.start && t.date);
   const running = !!t.timerStartedAt;
-  const meta = metaLineHTML(t, { showActivity });
+  const meta = metaLineHTML(t, { showActivity, day });
   return `<div class="board-row ${nested ? 'board-row-child' : ''} ${scheduled ? 'scheduled' : ''} ${t.done ? 'done' : ''} ${!t.done && isLocked(t) ? 'locked' : ''} ${running ? 'timer-running' : ''}"
       draggable="true" data-id="${t.id}"
       ${actOn('dragstart', 'dashChipDragStart', '$event')} ${actOn('dragend', 'dashChipDragEnd', '$event')}
@@ -149,6 +149,10 @@ export function toggleAddDomain(open) {
   if (!on && inp) { inp.value = ''; inp.placeholder = 'New domain…'; }
 }
 
+/** Domains whose "+ N later" list is open; kept across redraws. */
+const laterOpen = new Set();
+export function boardLaterToggle(id, open) { if (open) laterOpen.add(id); else laterOpen.delete(id); }
+
 export function renderProjectBoard() {
   const board = document.getElementById('project-board');
   if (!board) return;
@@ -213,9 +217,11 @@ export function renderProjectBoard() {
     const cards = shownDoms.map(dom => {
       const roots = rootsOf(dom);
       if (!roots.length) { empty.push(dom.label); return ''; }
-      const laterCount = state.tasks.filter(t => t.status !== 'someday' && !t.done && isTopLevelTask(t) && taskDomain(t) === dom.id && later(t)).length;
-      const laterNote = laterCount
-        ? `<div class="board-later" title="Dated after this week: they show up here in their week, and on Plan now">+ ${laterCount} later</div>` : '';
+      const laterTasks = state.tasks.filter(t => t.status !== 'someday' && !t.done && isTopLevelTask(t) && taskDomain(t) === dom.id && later(t)).sort(boardSort);
+      const laterNote = laterTasks.length
+        ? `<details class="board-later" ${laterOpen.has(dom.id) ? 'open' : ''}${actOn('toggle', 'boardLaterToggle', dom.id, '$open')}>
+            <summary title="Dated after this week">+ ${laterTasks.length} later</summary>
+            ${laterTasks.map(t => boardRowHTML(t, { showActivity, day: true })).join('')}</details>` : '';
       return `<div class="project-col domain-col domain-stack" data-domain="${dom.id}" style="${domainStyleVar(dom.id)}"
           ${actOn('dragover', 'boardDragOver', '$event')} ${actOn('dragleave', 'boardDragLeave', '$event')}
           ${actOn('drop', 'dropOnDomainStack', '$event')}>

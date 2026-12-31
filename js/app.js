@@ -33,6 +33,7 @@ import * as outcome from './outcome.js';
 import * as dojo from './dojo.js';
 import { openDelegatedPanel, setBoardView } from './needs-you.js';
 import * as develop from './develop.js';
+import { applyTheme, cycleTheme } from './theme.js';
 
 deps.save = save;
 deps.render = render;
@@ -63,7 +64,7 @@ window.renderSomedayPanel = renderSomedayPanel;
 
 // Everything markup can ask for (data-click="name" and friends, see actions.js).
 registerActions(plan, year, dashboard, agentUi, defer, outcome, develop, {
-  openDelegatedPanel, setBoardView, planRecovery, skipRecovery,
+  cycleTheme, openDelegatedPanel, setBoardView, planRecovery, skipRecovery,
   switchPhase,
   clearAll,
   render,
@@ -98,6 +99,7 @@ registerActions(plan, year, dashboard, agentUi, defer, outcome, develop, {
   renderSchedule: () => {},
 });
 
+applyTheme();
 bindLogoSync();
 
 load();

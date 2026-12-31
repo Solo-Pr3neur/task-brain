@@ -7,7 +7,9 @@
   <meta name="theme-color" content="#16181B" media="(prefers-color-scheme: dark)" />
   <link rel="preload" href="fonts/ah-400-latin.woff2" as="font" type="font/woff2" crossorigin />
   <title>Day Planner</title>
-  <link rel="stylesheet" href="styles.css?v=20261224a" />
+  <!-- Before the first paint, so a picked theme doesn't flash (js/theme.js). -->
+  <script>try { const t = localStorage.getItem('tb-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}</script>
+  <link rel="stylesheet" href="styles.css?v=20261231a" />
 </head>
 <body class="plan-active">
 <div id="app">
@@ -47,16 +49,13 @@
   <div id="phase-plan" class="phase active">
     <div class="input-area">
       <div class="organize-toolbar">
-        <label class="week-of" title="Week the imported plan is for (a weekOf inside a .json file wins)">Week of
-          <input type="date" id="week-plan-week" data-change="renderImportWeekHint" />
-        </label>
         <div class="organize-actions">
           <button class="btn" data-click="toggleBulk">Bulk add</button>
           <label class="btn file-btn">
             Import plan
             <input type="file" id="week-plan-file" accept=".json,.csv,.xlsx,.xls" hidden data-change="importWeeklyPlanFile" data-change-args='["$el"]' />
           </label>
-          <button class="btn" data-click="exportWeekReview" title="Markdown review of the week before Week of: done, slipped, still open. Add it to the planning conversation.">Export review</button>
+          <button class="btn" data-click="exportWeekReview" title="Markdown review of last week: done, slipped, still open. Add it to the planning conversation.">Export review</button>
         </div>
       </div>
       <div class="input-row add-row">
@@ -73,13 +72,20 @@
       </div>
       <p class="bulk-hint" id="week-plan-msg" tabindex="-1"></p>
       <div id="week-plan-report" class="import-report-wrap"></div>
-      <div id="import-health"></div>
     </div>
     <div id="plan-wizard" class="plan-wizard"></div>
+    <details class="dash-extras organize-backlog" open>
+      <summary id="someday-summary">Backlog</summary>
+      <div id="someday-panel" class="someday-panel"></div>
+    </details>
     <div id="plan-batches" class="plan-batches"></div>
-    <details class="dash-extras" style="margin-top:1.25rem;">
+    <details class="dash-extras organize-extra">
       <summary>Merge projects</summary>
       <div id="merge-projects-panel"></div>
+    </details>
+    <details class="dash-extras organize-extra" hidden>
+      <summary>Import accuracy</summary>
+      <div id="import-health"></div>
     </details>
     <div class="bottom-actions">
       <button class="btn danger-outline" data-click="clearAll">Clear all tasks</button>
@@ -89,9 +95,9 @@
   <!-- Act (phase id "dashboard") -->
   <div id="phase-dashboard" class="phase">
     <div class="dash-mobile-tabs" role="tablist" aria-label="Dashboard screen">
-      <button type="button" class="btn dash-m-tab active" id="dash-tab-day" data-click="setDashMobileScreen" data-args='["day"]'>Day</button>
-      <button type="button" class="btn dash-m-tab" id="dash-tab-domains" data-click="setDashMobileScreen" data-args='["domains"]'>Domains</button>
-      <button type="button" class="btn dash-m-tab" id="dash-tab-needs" data-click="setDashMobileScreen" data-args='["needs"]'>Needs you</button>
+      <button type="button" role="tab" class="btn dash-m-tab active" id="dash-tab-day" data-click="setDashMobileScreen" data-args='["day"]'>Day</button>
+      <button type="button" role="tab" class="btn dash-m-tab" id="dash-tab-domains" data-click="setDashMobileScreen" data-args='["domains"]'>Domains</button>
+      <button type="button" role="tab" class="btn dash-m-tab" id="dash-tab-needs" data-click="setDashMobileScreen" data-args='["needs"]'>Needs you</button>
     </div>
     <div class="dash-layout">
       <aside class="day-panel" id="dash-day-panel">
@@ -106,7 +112,7 @@
           <span class="day-hint">Click a task to edit it, drag it to move, drag its bottom edge to change its length.</span>
           <div class="allday-row" id="dash-day-allday" hidden></div>
         </div>
-        <div class="day-calendar" id="day-calendar"></div>
+        <div class="day-calendar" id="day-calendar" tabindex="0" role="region" aria-label="Day calendar"></div>
       </aside>
       <section class="board-panel" id="dash-board-panel">
         <div class="board-head">
@@ -138,10 +144,6 @@
         <details class="dash-extras">
           <summary id="errands-summary">Errands</summary>
           <div id="errands-panel" class="someday-panel"></div>
-        </details>
-        <details class="dash-extras">
-          <summary id="someday-summary">Backlog</summary>
-          <div id="someday-panel" class="someday-panel"></div>
         </details>
       </section>
     </div>
@@ -227,12 +229,13 @@
 
   <footer class="app-footer">
     <span id="sync-status" class="sync-status" aria-live="polite"></span>
+    <button type="button" id="theme-toggle" class="report-bug theme-toggle" data-click="cycleTheme" title="Auto follows the device">Theme: auto</button>
     <a id="report-bug" class="report-bug" href="https://github.com/Solo-Pr3neur/task-brain/issues/new" target="_blank" rel="noopener">Report a bug</a>
     <a class="report-bug" href="https://github.com/Solo-Pr3neur/task-brain" target="_blank" rel="noopener">Source (AGPL-3.0)</a>
   </footer>
 </div>
 
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
-<script type="module" src="js/app.js?v=20261225a"></script>
+<script type="module" src="js/app.js?v=20261231a"></script>
 </body>
 </html>

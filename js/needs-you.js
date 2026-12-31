@@ -82,11 +82,12 @@ export function renderNeedsYou() {
       .join('');
   }
   const onBoard = state.dashMobileScreen === 'board';
-  document.getElementById('dash-tab-day')?.classList.toggle('active', !onBoard);
-  document.getElementById('dash-tab-domains')?.classList.toggle('active', onBoard && view === 'domains');
+  const setTab = (tab, on) => { tab?.classList.toggle('active', on); tab?.setAttribute('aria-selected', String(on)); };
+  setTab(document.getElementById('dash-tab-day'), !onBoard);
+  setTab(document.getElementById('dash-tab-domains'), onBoard && view === 'domains');
   const needsTab = document.getElementById('dash-tab-needs');
   if (needsTab) {
-    needsTab.classList.toggle('active', onBoard && view === 'needs');
+    setTab(needsTab, onBoard && view === 'needs');
     needsTab.innerHTML = `Needs you${items.length ? ` <span class="panel-count attention">${items.length}</span>` : ''}`;
   }
   el.innerHTML = items.length

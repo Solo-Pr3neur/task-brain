@@ -1,19 +1,20 @@
 /** 01 Organize — single-screen triage + batches + merge projects. */
 import {
-  state, esc, newTask, isTopLevelTask, childTasksOf,
+  state, esc, newTask, isTopLevelTask,
 } from './state.js';
 import { domainLabel, normalizeDomainId } from './domains.js';
 import {
-  getProject, ensureProjectsMigrated, ensureProjectForDomain,
+  ensureProjectsMigrated, ensureProjectForDomain,
   mergeProjects, listMergeCandidates,
 } from './projects.js';
 import { createGroup, addTaskToGroup, applyGroupSchedule, listGroups, ensureGroups } from './groups.js';
 import { deps } from './deps.js';
 import { placeInInterval, weekdayNameFromYmd, stampActivityFromBlock, DAY_INTERVALS } from './blocks.js';
 import { renderImportHealth } from './import-plan.js';
-import { singleCardHTML, commitSchedule } from './plan-card.js';
+import { singleCardHTML, commitSchedule, decidedFields } from './plan-card.js';
 import { ensureSubtasks, takeFocusSubtaskId } from './plan-subtasks.js';
 import { act } from './actions.js';
+import { renderSomedayPanel } from './someday.js';
 
 export {
   planToggleDraining, planAddBuffer, planRemoveBuffer,
@@ -29,7 +30,6 @@ export { planMoreToggle, planStartBlocking, planDelegateVia, planPickAssignee } 
 export {
   importWeeklyPlanFile,
   renderImportHealth,
-  renderImportWeekHint,
   importWeeklyPlanRows,
   importWeeklyPlanJson,
   parseCsvText,
@@ -42,29 +42,47 @@ function untagedTasks() {
   return state.tasks.filter(t => t.status !== 'someday' && !t.triaged && isTopLevelTask(t));
 }
 
+/** The task on the card: the one being edited, the one picked from the list, or the first to sort. */
 export function currentPlanTask() {
   if (state.planEditId) {
     return state.tasks.find(t => t.id === state.planEditId) || null;
   }
   const list = untagedTasks();
-  if (!list.length) return null;
-  let i = state.planWizardIndex || 0;
-  if (i >= list.length) i = 0;
-  state.planWizardIndex = i;
-  return list[i];
+  // Remembered by id: a sync that adds or removes tasks must not swap the card under your hands.
+  const t = list.find(x => x.id === state.planPickId) || list[0] || null;
+  state.planPickId = t ? t.id : null;
+  return t;
+}
+
+/** A card in the to-sort list: sort that one next. */
+export function planPickTask(id) {
+  state.planPickId = id;
+  renderPlanWizard();
+  showCard();
+}
+
+function showCard() {
+  document.querySelector('#plan-wizard .plan-q')?.scrollIntoView({ block: 'nearest' });
 }
 
 export function planStartEdit(id) {
   state.planEditId = id;
   deps.save();
   renderPlan();
+  showCard();
 }
 
-export function planStopEdit() {
+/** Leave the edit card; when it was opened from Act, go back there. */
+function endEdit() {
+  const back = state.planEditBack;
   state.planEditId = null;
+  state.planEditBack = null;
   deps.save();
   renderPlan();
+  if (back) deps.switchPhase(back);
 }
+
+export function planStopEdit() { endEdit(); }
 
 export function planSetActivity(activity) {
   const t = currentPlanTask();
@@ -88,6 +106,7 @@ export function planScheduleChanged(changed) {
     placeInInterval(t, '', '');
   } else {
     placeInInterval(t, ymd, interval);
+    leaveBacklogIfPlaced(t);
   }
   deps.save();
   renderPlanWizard();
@@ -114,11 +133,16 @@ export function planSaveEdit() {
   commitDomainProject(t);
   commitParent(t);
   commitSchedule(t);
+  leaveBacklogIfPlaced(t);
   t.triaged = true;
-  state.planEditId = null;
-  deps.save();
-  renderPlan();
+  endEdit();
   if (typeof deps.renderDashboard === 'function') deps.renderDashboard();
+}
+
+/** A backlog task that gets a day and a time is no longer parked. */
+function leaveBacklogIfPlaced(t) {
+  if (t.status !== 'someday' || !t.date || !t.start) return;
+  Object.assign(t, { status: 'todo', reviewAt: null, reviewSkips: 0, deleteCandidate: false });
 }
 
 export function markTriaged(t) {
@@ -163,13 +187,13 @@ export function deleteTask(id) {
 }
 
 function progressHTML() {
-  const list = untagedTasks();
-  const done = state.tasks.filter(t => t.triaged && t.status !== 'someday').length;
-  const total = state.tasks.filter(t => t.status !== 'someday').length;
-  const pct = total ? Math.round((done / total) * 100) : 0;
+  const left = untagedTasks().length;
+  if (!left) return '';
+  const total = state.tasks.filter(t => t.status !== 'someday' && isTopLevelTask(t)).length;
+  const pct = Math.round(((total - left) / total) * 100);
   return `<div class="plan-progress">
     <div class="plan-progress-bar"><i style="width:${pct}%"></i></div>
-    <span>${list.length ? `${list.length} ${list.length === 1 ? 'task' : 'tasks'} to sort` : 'All sorted'}${total ? `, ${done} of ${total} done` : ''}</span>
+    <span>${left} ${left === 1 ? 'task' : 'tasks'} to sort</span>
   </div>`;
 }
 
@@ -235,48 +259,16 @@ export function planDomainChanged(dom) {
   renderPlanWizard();
 }
 
-function planTaskListHTML() {
-  const roots = state.tasks
-    .filter(t => t.status !== 'someday' && isTopLevelTask(t) && t.triaged && !t.done)
-    .sort((a, b) => a.name.localeCompare(b.name));
-  if (!roots.length) {
-    return `<div class="plan-task-list"><div class="section-label">Tasks</div>
-      <p class="dash-inbox-empty">No open tasks yet.</p></div>`;
-  }
-  const rows = roots.map(t => {
-    const proj = getProject(t.projectId || t.project);
-    const kids = childTasksOf(t.id);
-    const childRows = kids.map(c => {
-      const cproj = getProject(c.projectId || c.project);
-      return `<div class="plan-task-row plan-task-child ${c.done ? 'done' : ''}">
-        <div class="plan-task-row-main">
-          <span class="plan-task-row-name">${esc(c.name)}</span>
-          <span class="plan-task-row-tags">
-            ${c.domain ? `<span class="tag">${esc(domainLabel(c.domain))}</span>` : ''}
-            ${cproj ? `<span class="tag">${esc(cproj.name)}</span>` : ''}
-          </span>
-        </div>
-        <button type="button" class="btn" ${act('planStartEdit', c.id)}>Edit</button>
-      </div>`;
-    }).join('');
-    return `<div class="plan-task-block">
-      <div class="plan-task-row ${t.done ? 'done' : ''} ${!t.triaged ? 'untriaged' : ''}">
-        <div class="plan-task-row-main">
-          <span class="plan-task-row-name">${esc(t.name)}</span>
-          <span class="plan-task-row-tags">
-            ${t.domain ? `<span class="tag">${esc(domainLabel(t.domain))}</span>` : ''}
-            ${proj ? `<span class="tag">${esc(proj.name)}</span>` : ''}
-            ${!t.triaged ? '<span class="tag tag-warn">to sort</span>' : ''}
-          </span>
-        </div>
-        <button type="button" class="btn" ${act('planStartEdit', t.id)}>Edit</button>
-      </div>
-      ${childRows}
-    </div>`;
-  }).join('');
+/** The other tasks still to sort, as cards. A sorted task leaves this tab: it lives on Act and Plan. */
+function toSortListHTML(current) {
+  const rest = untagedTasks().filter(t => !current || t.id !== current.id);
+  if (!rest.length) return '';
   return `<div class="plan-task-list">
-    <div class="section-label">Tasks</div>
-    ${rows}
+    <div class="section-label">Also to sort</div>
+    <div class="task-cards">${rest.map(t => `<button type="button" class="task-tile" ${act('planPickTask', t.id)}>
+      <span class="task-tile-name">${esc(t.name)}</span>
+      ${decidedFields(t).domain ? `<span class="task-tile-meta">${esc(domainLabel(t.domain))}</span>` : ''}
+    </button>`).join('')}</div>
   </div>`;
 }
 
@@ -294,9 +286,9 @@ export function renderPlanWizard() {
     if (cardTask && (editing || !cardTask.triaged)) {
       card = singleCardHTML(cardTask);
     } else if (!editing) {
-      card = `<div class="empty-state">Every task is sorted. Edit one below, or add more above.</div>`;
+      card = '<div class="empty-state">Every task is sorted. Sorted tasks are on Act.</div>';
     }
-    root.innerHTML = progressHTML() + card + (editing ? '' : planTaskListHTML());
+    root.innerHTML = (editing ? '' : progressHTML()) + card + (editing ? '' : toSortListHTML(cardTask));
     const focusId = takeFocusSubtaskId();
     if (focusId) {
       const inp = root.querySelector(`.subtask-input[data-sid="${focusId}"]`);
@@ -349,7 +341,7 @@ function commitParent(t) {
 function advance() {
   const t = currentPlanTask();
   if (t) markTriaged(t);
-  state.planWizardIndex = 0;
+  state.planPickId = null;
   deps.save();
   renderPlan();
 }
@@ -431,6 +423,7 @@ export function renderPlan() {
   ensureProjectsMigrated();
   ensureGroups();
   renderPlanWizard();
+  renderSomedayPanel();
   renderMergePanel();
   renderImportHealth();
   const batches = document.getElementById('plan-batches');

@@ -26,8 +26,10 @@ export const state = {
   tasks: [],
   groups: [],
   groupCounter: 0,
-  planWizardIndex: 0,
+  /** Organize: the task picked to sort next, the one open for editing, and the tab to go back to after. */
+  planPickId: null,
   planEditId: null,
+  planEditBack: null,
   dashActivityFilter: 'all',
   dashEditId: null,
   customDomains: [],
