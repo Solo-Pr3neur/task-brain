@@ -84,7 +84,7 @@ function formatSyncTime(iso) {
 export function refreshSyncStatus() {
   if (!ghConnected()) {
     state.syncGate = 'local';
-    setSyncStatus(needsOwner() ? 'Owner needed' : 'Local only');
+    setSyncStatus(needsOwner() ? 'Owner needed' : deps.boxStatus() || 'Local only');
     return;
   }
   if (state.syncGate === 'boot') {
@@ -157,9 +157,15 @@ export function pullErrorMessage(e) {
 }
 
 function applyPayloadAndRender(payload) {
+  showPayload(payload);
+  state.lastSyncAt = payload.updatedAt || new Date().toISOString();
+  deps.planChanged();
+}
+
+/** Take a payload into the app: state, this device's storage, and the screens once nobody is typing. */
+export function showPayload(payload) {
   applyPersistPayload(payload);
   try { localStorage.setItem('dayplanner_v3', JSON.stringify(getPersistPayload())); } catch (e) {}
-  state.lastSyncAt = payload.updatedAt || new Date().toISOString();
   renderWhenIdle('pull', () => {
     try { if (typeof deps.render === 'function') deps.render(); } catch (e) { console.warn('render after pull', e); }
     try { if (typeof deps.renderDashboard === 'function') deps.renderDashboard(); } catch (e) { console.warn('dashboard after pull', e); }

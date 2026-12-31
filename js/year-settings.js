@@ -72,6 +72,9 @@ export function resetWorkScheduleDefaults() { state.yearRhythm.workSchedule = de
   deps.save();
   deps.renderYear(); }
 
+/** What the example year holds, in plain words. */
+export const EXAMPLE_YEAR = 'The example puts rest in first: four rounds of a 5-day fast, 2 days to recover and a 14-day sprint, four 10-day vacations, and 28 days of deep rest. Move the dates or take it out whenever you like.';
+
 function protocolDate(day) {
   const d = dateForDay(state.yearRhythm.yearStartMonday, day);
   return d ? formatYmd(d) : '';
@@ -81,6 +84,12 @@ export function renderProtocolEditor() {
   const el = document.getElementById('year-protocol-editor');
   if (!el || !state.yearRhythm) return;
   const r = state.yearRhythm;
+  if (r.plannedRest === false) {
+    el.innerHTML = `<div class="section-label">Planned rest</div><p class="bulk-hint">${EXAMPLE_YEAR}</p>
+      <button type="button" class="btn" ${act('setPlannedRest', true)}>Try the example year</button>`;
+    renderRecurringEditor();
+    return;
+  }
   const cycles = (r.cycles || []).map((c, i) =>
     `<label>Cycle ${i + 1}<input type="date" value="${protocolDate(c.startDay)}" ${actOn('change', 'setProtocolCycle', i, '$value')} /></label>`
   ).join('');
@@ -91,7 +100,8 @@ export function renderProtocolEditor() {
     <div class="proto-grid">${cycles}
       <label>Deep rest<input type="date" value="${protocolDate(r.deepRest.startDay)}" ${actOn('change', 'setProtocolDeepRest', '$value')} /></label>
       ${vacs}
-    </div>`;
+    </div>
+    <button type="button" class="btn" ${act('setPlannedRest', false)}>Take planned rest out of the year</button>`;
   renderRecurringEditor();
 }
 

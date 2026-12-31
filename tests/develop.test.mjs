@@ -223,7 +223,7 @@ test('v16 data loads with empty Develop and keeps skills; the current version ro
   ensureDevelop();
   addHypothesis({ text: 'Interview nerves' });
   const p = getPersistPayload();
-  assert.equal(p.version, 20);
+  assert.equal(p.version, 21);
   applyPersistPayload(JSON.parse(JSON.stringify(p)));
   assert.equal(state.developHypotheses[0].text, 'Interview nerves');
 });

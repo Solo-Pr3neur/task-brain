@@ -9,7 +9,7 @@
   <title>Day Planner</title>
   <!-- Before the first paint, so a picked theme doesn't flash (js/theme.js). -->
   <script>try { const t = localStorage.getItem('tb-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}</script>
-  <link rel="stylesheet" href="styles.css?v=20270101c" />
+  <link rel="stylesheet" href="styles.css?v=20270101e" />
 </head>
 <body class="plan-active">
 <div id="app">
@@ -27,7 +27,9 @@
   </div>
 
   <div id="sync-panel" class="sync-panel" style="display:none;">
-    <h3>Sync between devices</h3>
+    <!-- Filled by js/box-ui.js; stays hidden at addresses without a sync server (js/box-sync.js). -->
+    <section id="box-panel" class="box-panel" aria-labelledby="box-title" hidden></section>
+    <h3>Sync through GitHub</h3>
     <p class="sync-hint">PAT stays on this device — connect the <strong>same</strong> private repo on phone and desktop: <code>task-brain-data</code> on the published site, <code>task-brain-data-staging</code> on staging and every other address (Contents: Read and write). On open, the app pulls before it can push, so one device cannot overwrite the other with stale local data. Tap the title to open or close this panel. A token saved on another address (the published site, or a different port) is not on this page.</p>
     <div class="sync-grid">
       <label>GitHub token<input type="password" id="su-token" placeholder="fine-grained PAT" autocomplete="off" /></label>
@@ -188,6 +190,7 @@
       <span class="year-week-label" id="year-month-label" hidden></span>
       <span class="year-week-label" id="year-week-label" hidden></span>
     </div>
+    <div class="year-example" id="year-example" hidden></div>
     <div class="section-label" id="year-section-label"></div>
     <div class="year-grid-wrap">
       <div class="year-months" id="year-grid"></div>
@@ -215,7 +218,7 @@
         <strong>How the year is colored</strong><br>
         Protocol days (sprint, vacation, fast, restore, deep rest) always win. Other days follow the season: a work day or a day off.
         <strong>Work</strong> counts work days and sprints, <strong>Free</strong> counts days off and vacations, <strong>Reset</strong> counts fast, restore and deep rest days.
-        Week 1 is the first week after the 28-day deep rest.
+        With planned rest, week 1 is the first week after the 28-day deep rest; without it, weeks are calendar weeks.
         <span id="year-schedule-rule"></span>
       </div>
       <div id="year-protocol-editor" class="year-protocol"></div>
@@ -243,6 +246,9 @@
 
     <p class="mobile-only-note">Recurring events and the year setup are edited on a computer.</p>
   </div>
+
+  <!-- Three questions for a new plan (js/start.js) -->
+  <dialog id="start" class="start" aria-labelledby="start-title"></dialog>
 
   <!-- Add a task or a note from any tab without leaving it. -->
   <button type="button" id="quick-add-btn" class="quick-add-btn" popovertarget="quick-add" aria-label="Add a task or a note">+</button>
@@ -279,7 +285,8 @@
   </footer>
 </div>
 
-<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
-<script type="module" src="js/app.js?v=20270101c"></script>
+<!-- Locked to this exact file: a script in this page could read the plan and the recovery code. -->
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js" integrity="sha384-EnyY0/GSHQGSxSgMwaIPzSESbqoOLSexfnSMN2AP+39Ckmn92stwABZynq1JyzdT" crossorigin="anonymous"></script>
+<script type="module" src="js/app.js?v=20270101e"></script>
 </body>
 </html>

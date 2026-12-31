@@ -9,7 +9,7 @@ export {
   snapCalMins, clampCalStart, todayYmd,
 } from './time.js';
 export {
-  defaultYearStartMonday, clampDay, weekdayOfDay, weekdayTarget, snapToWeekday, seedYearRhythm,
+  defaultYearStartMonday, clampDay, weekdayOfDay, weekdayTarget, snapToWeekday, seedYearRhythm, emptyYearRhythm,
   newHourLogId, normalizeHourLogs, defaultWorkSchedule, clampHour, clampWeekdayIdx, normalizeSeasonSpec,
   normalizeWorkSchedule, workWindowFromMonth, seasonSpec, hourLabel, monthsLabel, workWindowLabel,
   workWindowRuleText, seasonalWorkShadeRange, statsBuckets, mondayOfWeek, dateForDay, normalizeRhythm,

@@ -36,6 +36,9 @@ import * as develop from './develop.js';
 import { applyTheme, cycleTheme } from './theme.js';
 import * as copy from './copy.js';
 import * as notes from './notes.js';
+import * as start from './start.js';
+import { bootBox } from './box-sync.js';
+import * as boxUi from './box-ui.js';
 
 deps.save = save;
 deps.render = render;
@@ -52,6 +55,7 @@ deps.renderDevelop = develop.renderDevelop;
 deps.afterPush = () => dojo.exportDojoOrders();
 deps.dojoOwnsReviews = dojo.dojoOwnsReviews;
 deps.refreshDojoProgress = dojo.refreshDojoProgress;
+deps.openData = () => { toggleSyncPanel(true); document.getElementById('sync-panel')?.scrollIntoView({ block: 'start' }); };
 
 // Late-bound hooks that state.js, dashboard.js and dashboard-edit.js look up on window to avoid import
 // cycles. They are called from code, never from markup.
@@ -65,8 +69,8 @@ window.onTaskDoneMaybeLearn = onTaskDoneMaybeLearn;
 window.renderSomedayPanel = renderSomedayPanel;
 
 // Everything markup can ask for (data-click="name" and friends, see actions.js).
-registerActions(plan, year, dashboard, agentUi, defer, outcome, develop, copy, notes, {
-  openData: () => { toggleSyncPanel(true); document.getElementById('sync-panel')?.scrollIntoView({ block: 'start' }); },
+registerActions(plan, year, dashboard, agentUi, defer, outcome, develop, copy, notes, boxUi, start, {
+  openData: () => deps.openData(),
   cycleTheme, needsToggle, needsEdit, openDelegatedPanel, setBoardView, planRecovery, skipRecovery,
   switchPhase,
   clearAll,
@@ -105,7 +109,7 @@ registerActions(plan, year, dashboard, agentUi, defer, outcome, develop, copy, n
 applyTheme();
 bindLogoSync();
 
-load();
+const isNewPlan = load();
 ensureProjectsMigrated();
 ensureGroups();
 ensureSkills();
@@ -120,10 +124,12 @@ dojo.loadCachedDojoProgress();
 agentUi.startAgentResultsTicker();
 switchPhase('plan');
 refreshSyncForm();
+boxUi.initBoxUi();
 initBugReport();
+start.maybeStart(isNewPlan);
 
 // Pull remote BEFORE learn-block seeding / auto-push, so phone and desktop share one source of truth.
-bootSync().finally(() => {
+Promise.allSettled([bootSync(), bootBox()]).then(() => {
   (appState.skills || []).filter(s => s.quadrant === 'schedule').forEach(ensureWeeklyLearnBlock);
   const reflection = develop.ensureReflectionTask();
   // Each open training gets this week's Learn blocks (dojo/orders.json follows after the save).

@@ -1,6 +1,6 @@
 import {
   state, normalizeTask, normalizeRhythm, normalizeHourLogs,
-  normalizeCustomProjects, normalizeWorkSchedule, seedYearRhythm, rhythmWithHours,
+  normalizeCustomProjects, normalizeWorkSchedule, seedYearRhythm, emptyYearRhythm, rhythmWithHours,
 } from './state.js';
 import { ensureProjectsMigrated } from './projects.js';
 import { normalizeGroups } from './groups.js';
@@ -21,6 +21,7 @@ export function save() {
     state.editGen = (state.editGen || 0) + 1;
     // Whether or not sync is connected yet: edits made offline must merge, not be replaced, on the first pull.
     setDirty(true);
+    deps.planChanged();
   }
   // Only auto-push after a successful boot pull (or confirmed empty remote).
   // Prevents one device's localStorage from overwriting the shared data.json.
@@ -120,22 +121,23 @@ export function applyPersistPayload(raw) {
   }
 }
 
+/** @returns {boolean} true when this device had no plan yet */
 export function load() {
+  let isNew = false;
   try {
-    let d = JSON.parse(localStorage.getItem('dayplanner_v3') || 'null');
-    if (!d) {
-      const v2 = JSON.parse(localStorage.getItem('dayplanner_v2') || 'null');
-      if (v2) d = v2;
-    }
+    const read = key => JSON.parse(localStorage.getItem(key) || 'null');
+    const d = read('dayplanner_v3') || read('dayplanner_v2');
     if (d) applyPersistPayload(d);
-    else { state.yearRhythm = seedYearRhythm();
-      state.customDomains = defaultDomains();
-      state.yearHourLogs = [];
-      state.customProjects = []; }
-  } catch (e) { state.yearRhythm = seedYearRhythm();
-    state.yearHourLogs = [];
-    state.customProjects = []; }
+    else { startEmpty(); isNew = true; }
+  } catch (e) { startEmpty(); }
   if (!state.yearRhythm) state.yearRhythm = seedYearRhythm();
   state.yearRhythm.workSchedule = normalizeWorkSchedule(state.yearRhythm.workSchedule);
+  return isNew;
 }
 
+function startEmpty() {
+  state.yearRhythm = emptyYearRhythm();
+  state.customDomains = defaultDomains();
+  state.yearHourLogs = [];
+  state.customProjects = [];
+}

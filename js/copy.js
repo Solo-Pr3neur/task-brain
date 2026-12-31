@@ -46,7 +46,7 @@ export function replaceWithCopy(copy) {
   deps.save();
 }
 
-function rememberBefore() {
+export function rememberBefore() {
   try { localStorage.setItem(LS_BEFORE, JSON.stringify(getPersistPayload())); return true; } catch (e) { return false; }
 }
 

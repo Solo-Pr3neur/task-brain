@@ -2,7 +2,7 @@
 import { state } from './state.js';
 import { normalizeGroups } from './groups.js';
 
-const TOMBSTONE_DAYS = 90;
+export const TOMBSTONE_DAYS = 90;
 const LS_DIRTY = 'tb-dirty';
 
 /** Collections merged record by record. `path` is read from the persisted payload. */
@@ -207,6 +207,26 @@ export function mergePayloads(local, remote) {
   out.version = Math.max(Number(l.version) || 0, Number(r.version) || 0);
   out.updatedAt = new Date().toISOString();
   return out;
+}
+
+/** JSON with sorted keys, so two copies written in another order still compare equal. */
+function steady(v) {
+  return JSON.stringify(v, (_, x) => (x && typeof x === 'object' && !Array.isArray(x)
+    ? Object.fromEntries(Object.keys(x).sort().map(k => [k, x[k]])) : x));
+}
+
+/** Do two payloads say the same? Order and the time of saving don't count: merging doesn't agree on those. */
+export function samePlan(a, b, now = Date.now()) {
+  const say = p => {
+    const out = { settings: JSON.parse(settingsJson(p)), at: p.settingsUpdatedAt || null };
+    COLLECTIONS.forEach(col => {
+      const list = col.name === 'groups' ? normalizeGroups(p.groups) : getPath(p, col.path);
+      out[col.name] = (Array.isArray(list) ? list : []).filter(x => keyOf(col, x) != null).map(steady).sort();
+    });
+    out.gone = pruneTombstones(p.tombstones, now).map(t => `${t.c}|${t.id}|${t.at}`).sort();
+    return steady(out);
+  };
+  return say(a) === say(b);
 }
 
 /** Local edits not yet confirmed on GitHub survive a reload in this flag. */
