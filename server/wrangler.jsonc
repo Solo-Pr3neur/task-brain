@@ -1,0 +1,22 @@
+// Local settings only. Nothing here is online; the online settings come with the operator steps.
+{
+  "name": "shijin-box-local",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  // Cloudflare's request logs hold the address and URL of every request, so they stay off.
+  "observability": { "enabled": false, "logs": { "enabled": false, "invocation_logs": false } },
+  "durable_objects": { "bindings": [{ "name": "BOXES", "class_name": "Box" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Box"] }],
+  "vars": {
+    "ALLOWED_ORIGINS": "http://localhost:8000",
+    // "eu" keeps boxes in the EU. It must be right before the first real box: changing it later hides every box.
+    "BOX_JURISDICTION": "eu"
+  },
+  "ratelimits": [
+    { "name": "LIMIT_ADDRESS", "namespace_id": "1001", "simple": { "limit": 300, "period": 60 } },
+    { "name": "LIMIT_BOX", "namespace_id": "1002", "simple": { "limit": 120, "period": 60 } },
+    { "name": "LIMIT_NEW", "namespace_id": "1003", "simple": { "limit": 5, "period": 60 } }
+  ]
+}
