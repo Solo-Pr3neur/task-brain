@@ -5,12 +5,13 @@ import {
 import { ensureProjectsMigrated } from './projects.js';
 import { normalizeGroups } from './groups.js';
 import { normalizeDayBlocks, normalizeActivityRules, rollOpenTasksForward } from './blocks.js';
-import { normalizeCustomDomains, normalizeDomainColors } from './domains.js';
+import { mergeSameNameDomains, normalizeCustomDomains, normalizeDomainColors } from './domains.js';
 import { deps } from './deps.js';
 import { stampChanges, markClean, pruneTombstones, setDirty } from './merge.js';
 import { normalizeErrands } from './agent-core.js';
 import { applyDevelopPayload } from './develop.js';
 import { normalizeNotes } from './notes.js';
+import { DATA_VERSION, upgradePayload, defaultDomains } from './upgrade.js';
 
 export function save() {
   const changed = stampChanges(getPersistPayload());
@@ -33,7 +34,8 @@ export function getPersistPayload() {
   return {
     // v18: tasks carry createdAt and outcome.length (both optional; normalizeTask fills absent as unknown).
     // v19: notes, loose texts with an optional project (absent = none).
-    version: 19,
+    // v20: domains are the user's own list (customDomains, js/upgrade.js).
+    version: DATA_VERSION,
     updatedAt: new Date().toISOString(),
     settingsUpdatedAt: state.settingsUpdatedAt || null,
     tombstones: state.tombstones || [],
@@ -62,8 +64,9 @@ export function getPersistPayload() {
   };
 }
 
-export function applyPersistPayload(d) {
-  if (!d || typeof d !== 'object') return;
+export function applyPersistPayload(raw) {
+  if (!raw || typeof raw !== 'object') return;
+  const d = upgradePayload(raw);
   // v3 → v4: ensure status/reviewAt/domain on tasks (normalizeTask handles defaults)
   state.tasks = (d.tasks || []).map(normalizeTask);
   // v18 → v19: notes (js/notes.js); absent = none.
@@ -108,6 +111,7 @@ export function applyPersistPayload(d) {
   // Baseline first, so the roll-forward below counts as a local edit: it gets stamped and pushed,
   // and a later pull merges it (with its missed dates) instead of replacing it.
   markClean(getPersistPayload());
+  mergeSameNameDomains();
   rollOpenTasksForward();
   if (stampChanges(getPersistPayload())) {
     state.editGen = (state.editGen || 0) + 1;
@@ -125,6 +129,7 @@ export function load() {
     }
     if (d) applyPersistPayload(d);
     else { state.yearRhythm = seedYearRhythm();
+      state.customDomains = defaultDomains();
       state.yearHourLogs = [];
       state.customProjects = []; }
   } catch (e) { state.yearRhythm = seedYearRhythm();

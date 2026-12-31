@@ -12,7 +12,7 @@ import { findSimilar } from './similar.js';
 import { getPersistPayload } from './storage.js';
 import { isoWeek, buildPrebrief, previousWeek } from '../scripts/lib/week.mjs';
 export {
-  DOMAINS, LENGTHS, SLOT_START, DAY_OFFSET, resolveDomainProject, ensureProjectRecord, defaultImportMonday,
+  LENGTHS, SLOT_START, DAY_OFFSET, resolveDomainProject, ensureProjectRecord, defaultImportMonday,
   domainFromName, parseWho, IMPORT_FIELDS, csvRowsToItems, parseCsvText,
 } from './import-rows.js';
 export { validateAndBuildItems } from './import-validate.js';

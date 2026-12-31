@@ -4,6 +4,9 @@ import assert from 'node:assert/strict';
 globalThis.document = { getElementById: () => null };
 const { state, seedYearRhythm, formatYmd } = await import('../js/state.js');
 const I = await import('../js/import-plan.js');
+const { upgradePayload } = await import('../js/upgrade.js');
+// The domains a plan from before version 20 has after the upgrade: its CSVs must import as they always did.
+state.customDomains = upgradePayload({ version: 19, tasks: ['ALFA', 'SwingSociety', 'SwingShuffle', 'Dorst', 'Dev'].map(domain => ({ domain })) }).customDomains;
 state.yearRhythm = seedYearRhythm('2025-12-29');
 
 const CSV = `Key word,Domain,Priority,Timepressure,allotted time,allotted day,length,sessions,Description

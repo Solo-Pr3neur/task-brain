@@ -10,8 +10,16 @@ The rules the app's data follows. Moved from the v2 agent brief (2026-10-03), wh
 Enums and field shapes: `schema/plan.schema.json`. CSV input: [week-plan-csv.md](week-plan-csv.md).
 
 ## Domains and projects
-- Domains are a fixed list: `ALFA`, `Dorst`, `SwingShuffle`, `SwingSociety`, `SoftwareDev`, `Personal`, `Other`.
-- A project belongs to one domain. A project name is never a domain: `Swing Buzz` is a project under `SwingSociety`.
+- Domains are the user's own list (`customDomains` in the data, since version 20). A new user starts with `Work` and
+  `Personal`. `Personal` always exists, because work without a domain lands there; it can be renamed.
+- Tasks point at a domain's `id`, so renaming changes only the label. The old name stays as an alias for imports.
+- A record naming a domain the list doesn't have brings that domain back; it is never moved to another one.
+- An import adds the domains it names that aren't in the list yet, and says so in its report.
+- Two domains with one name become one (`mergeSameNameDomains`). Renaming a domain to another's name offers to merge them.
+- No real domain, client or project names in the code. The one exception is the table in `js/upgrade.js`, needed to
+  read data from before version 20.
+- A project belongs to one domain. A project name is never a domain, but an import that writes one in the domain
+  column finds the project's domain.
 - Each project has four activity rows: **Research/Plan · Communicate · Act · Learn**. A task's `activity` is one of
   `research`, `communicate`, `act`, `learn`.
 

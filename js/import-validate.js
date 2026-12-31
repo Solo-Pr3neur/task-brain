@@ -1,7 +1,7 @@
 /** Validated plan items to tasks, with a report per row. */
 import { weekMondayForImport } from './import-plan.js';
 import {
-  resolveDomainProject, domainFromName, ensureProjectRecord, normalizePriority, normalizePressure,
+  addDomainsFromItems, resolveDomainProject, domainFromName, ensureProjectRecord, normalizePriority, normalizePressure,
   snapLength, HHMM_RE, DAY_OFFSET, SLOT_START, SIZE_WORDS, LNO_WORDS, ACTIVITY_ALIASES, parseWho, IMPORT_FIELDS,
 } from './import-rows.js';
 import { addDaysLocal, dayLabel, formatYmd, formatHHMM, newTask, state } from './state.js';
@@ -12,7 +12,8 @@ import { domainLabel } from './domains.js';
  * @returns {{ tasks: object[], rows: {row:number, level:string, message:string}[] }}
  */
 export function validateAndBuildItems(items, opts = {}) {
-  const reports = [];
+  // First, so a row that only has the domain in its name finds one that another row brought in.
+  const reports = addDomainsFromItems(items);
   const tasks = [];
   const nextFree = {};
   const mon = opts.monday || weekMondayForImport();

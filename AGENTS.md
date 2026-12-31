@@ -8,6 +8,7 @@
 
 ## Verify
 - `node --test tests/*.test.mjs`: unit tests.
+- After changing `server/`, also `cd server && npm install && npm test` (Cloudflare's local runtime; CI doesn't run it).
 
 ## Gotchas
 - Staging, Vercel previews and localhost sync `task-brain-data-staging`; only the published site uses the real data repo.

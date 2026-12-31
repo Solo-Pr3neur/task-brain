@@ -2,6 +2,7 @@ import { state } from './state.js';
 import { getPersistPayload, applyPersistPayload } from './storage.js';
 import { renderWhenIdle } from './idle-render.js';
 import { deps } from './deps.js';
+import { upgradePayload } from './upgrade.js';
 import { mergePayloads, isDirty, setDirty } from './merge.js';
 
 /* ---------- GitHub data.json sync (bar-shifts pattern) ---------- */
@@ -170,7 +171,7 @@ export const NEWER_DATA_MSG = 'Your data was saved by a newer version of the app
 /** An older app would drop what it doesn't know, so it must never write over newer data. */
 function refuseNewer(res) {
   if (res.payload && Number(res.payload.version) > getPersistPayload().version) throw NEWER_DATA_MSG;
-  return res;
+  return { ...res, payload: upgradePayload(res.payload) };
 }
 
 /** GET data.json → { sha, payload }. sha is null when the file does not exist yet. */
