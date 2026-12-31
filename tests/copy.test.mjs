@@ -43,6 +43,8 @@ test('replace wins on a synced device too: deleted tasks come back, newer ones g
   replaceWithCopy(copy);
   assert.deepEqual(names(state), ['A', 'B']);
   assert.deepEqual(names(mergePayloads(getPersistPayload(), remote)), ['A', 'B'], 'the next sync keeps it');
+  // A deletion and an undo in the same millisecond carry the same time, and then the deletion wins.
+  for (const t = Date.now(); Date.now() === t;);
   replaceWithCopy(remote);                                      // undo
   assert.deepEqual(names(state), ['A changed', 'Added later']);
   assert.deepEqual(names(mergePayloads(getPersistPayload(), remote)), ['A changed', 'Added later']);

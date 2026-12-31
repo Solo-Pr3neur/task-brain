@@ -117,8 +117,8 @@ and a hash of the newest file it has fully taken in or saved (`markOf`, `compare
 left; it reviews the module before release.
 
 ## Design: in the app (slice 4)
-`js/box-sync.js` does the syncing, `js/box-ui.js` the part of the data panel. Not visible anywhere online yet: `SERVERS` in
-`js/box-sync.js` lists the addresses that have a server, today only `localhost`.
+`js/box-sync.js` does the syncing, `js/box-ui.js` the part of the data panel. `SERVERS` in `js/box-sync.js`
+lists the addresses that have a server: `localhost` and the staging site. The published site has none.
 - **When it syncs:** at start, 3 seconds after an edit, when the app is opened again or left with something unsent, when
   the network is back, and every 5 minutes while it is open. After a failure, again after a minute.
 - **Sends only when something differs** (`samePlan` in `js/merge.js`), so devices don't keep answering each other.
@@ -137,7 +137,7 @@ To try it on one computer: `cd server && npm run dev`, then `python3 -m http.ser
 3. **Server,** run locally with tests: two devices writing at once, wrong code, too large, deleted box.
 4. **Connect the app.** Done, on `localhost` only: "Use on another device", recovery code, "Sync now", "Delete my data".
    GitHub sync keeps working next to it.
-5. **Staging trial** with the owner's staging data on three devices for a week.
+5. **Staging trial** on three devices for a week: [steps](2026-12-31-box-staging.md). `server/deploy.mjs` puts the server online.
 6. **Release,** with a privacy text.
 
 ## Design: server (slice 3)
