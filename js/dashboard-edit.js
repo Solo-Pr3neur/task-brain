@@ -6,11 +6,52 @@ import { deps } from './deps.js';
 import { DAY_INTERVALS, KEEP_TIME, intervalForTask, placeInInterval, placementUnchanged, isTaskDay } from './blocks.js';
 import { renderDashboard } from './dashboard.js';
 import { blockerCandidates } from './outcome.js';
-import { act } from './actions.js';
+import { act, actOn } from './actions.js';
 
 export function openDashEdit(id) {
   state.dashEditId = id;
   renderDashEditSheet();
+}
+
+/** What the open sheet's fields hold; compared with `opened` to know whether anything was changed. */
+let opened = '';
+function sheetValues() {
+  return JSON.stringify([...document.querySelectorAll('#dash-edit-sheet :is(input, select, textarea)')]
+    .map(f => (f.type === 'checkbox' ? f.checked : f.value)));
+}
+function sheetDirty() {
+  return !!document.getElementById('dash-edit-sheet') && sheetValues() !== opened;
+}
+
+/** Any edit: say so on the way out, so "Cancel" is never a surprise. */
+export function dashEditTouched() {
+  const cancel = document.getElementById('de-cancel');
+  if (cancel) cancel.textContent = sheetDirty() ? 'Discard changes' : 'Cancel';
+  if (!sheetDirty()) { const msg = document.getElementById('de-msg'); if (msg) msg.textContent = ''; }
+}
+
+/** Tapping outside, Close and Escape: with unsaved changes the sheet stays, and says why. */
+export function dashEditLeave() {
+  if (!sheetDirty()) { closeDashEdit(); return; }
+  const msg = document.getElementById('de-msg');
+  if (!msg) return;
+  msg.textContent = 'Not saved yet. Save, or discard the changes.';
+  msg.scrollIntoView({ block: 'nearest' });
+}
+
+export function dashEditKey(e) {
+  if (e.key === 'Escape') dashEditLeave();
+}
+
+/** The full card (importance, size, who does it, subtasks) lives on Organize; saving there comes back here. */
+export function dashEditAllFields() {
+  const id = state.dashEditId;
+  if (sheetDirty()) saveDashEdit(); else closeDashEdit();
+  if (!state.tasks.some(t => t.id === id)) return;
+  state.planEditId = id;
+  state.planEditBack = 'dashboard';
+  deps.switchPhase('plan');
+  window.scrollTo?.(0, 0);
 }
 
 export function closeDashEdit() {
@@ -64,6 +105,8 @@ export function renderDashEditSheet() {
   }
   const t = state.tasks.find(x => x.id === state.dashEditId);
   if (!t) { closeDashEdit(); return; }
+  // Already open: a background refresh must not wipe what is being typed.
+  if (el && el.dataset.taskId === t.id) return;
   const domain = normalizeDomainId(t.domain) || 'Personal';
   const projects = projectsInDomain(domain);
   const pid = t.projectId || t.project || '';
@@ -76,12 +119,14 @@ export function renderDashEditSheet() {
     document.body.appendChild(el);
   }
   el.className = 'dash-edit-sheet';
+  el.dataset.taskId = t.id;
   el.innerHTML = `
-    <div class="dash-edit-backdrop" ${act('closeDashEdit')}></div>
-    <div class="dash-edit-panel" role="dialog" aria-label="Edit task">
+    <div class="dash-edit-backdrop" ${act('dashEditLeave')}></div>
+    <div class="dash-edit-panel" role="dialog" aria-modal="true" aria-label="Edit task" tabindex="-1"
+      ${actOn('input', 'dashEditTouched')}${actOn('keydown', 'dashEditKey', '$event')}>
       <div class="dash-edit-head">
         <strong>Edit task</strong>
-        <button type="button" class="btn" ${act('closeDashEdit')}>Close</button>
+        <button type="button" class="btn" ${act('dashEditLeave')}>Close</button>
       </div>
       <label class="plan-field">Name
         <input type="text" id="de-name" value="${esc(t.name)}" />
@@ -114,9 +159,13 @@ export function renderDashEditSheet() {
       <label class="dash-edit-done"><input type="checkbox" id="de-done" ${t.done ? 'checked' : ''} /> Done</label>
       <div class="plan-step-actions">
         <button type="button" class="btn primary" ${act('saveDashEdit')}>Save</button>
-        <button type="button" class="btn" ${act('closeDashEdit')}>Cancel</button>
+        <button type="button" class="btn" id="de-cancel" ${act('closeDashEdit')}>Cancel</button>
+        <button type="button" class="btn dash-edit-all" ${act('dashEditAllFields')} title="Importance, size, who does it, subtasks. Saves what you changed here first.">All fields</button>
       </div>
+      <p class="dash-edit-msg" id="de-msg" role="status"></p>
     </div>`;
+  opened = sheetValues();
+  el.querySelector('.dash-edit-panel')?.focus({ preventScroll: true });
 }
 
 /** "Waits on": the task stays locked (no next up, 🔒 on the board) until that one is done. */
