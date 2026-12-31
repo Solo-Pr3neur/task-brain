@@ -15,6 +15,7 @@ import { singleCardHTML, commitSchedule, decidedFields } from './plan-card.js';
 import { ensureSubtasks, takeFocusSubtaskId } from './plan-subtasks.js';
 import { act } from './actions.js';
 import { renderSomedayPanel } from './someday.js';
+import { renderNotes } from './notes.js';
 
 export {
   planToggleDraining, planAddBuffer, planRemoveBuffer,
@@ -150,7 +151,7 @@ export function markTriaged(t) {
   if (t) t.triaged = true;
 }
 
-export { addSingleOnEnter, addSingle, addPaste, openBulk, closeBulk, bulkCount, importBulk, pickPlanFile, quickAdd, quickAddOnEnter } from './quick-add.js';
+export { addSingleOnEnter, addSingle, addPaste, openBulk, closeBulk, bulkCount, importBulk, pickPlanFile, quickAdd, quickAddOnEnter, quickKind } from './quick-add.js';
 
 export function deleteTask(id) {
   state.tasks.forEach(t => { if (t.parentId === id) t.parentId = null; });
@@ -398,6 +399,7 @@ export function renderPlan() {
   ensureProjectsMigrated();
   ensureGroups();
   renderPlanWizard();
+  renderNotes();
   renderSomedayPanel();
   renderMergePanel();
   renderImportHealth();

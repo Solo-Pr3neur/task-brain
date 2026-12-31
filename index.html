@@ -9,7 +9,7 @@
   <title>Day Planner</title>
   <!-- Before the first paint, so a picked theme doesn't flash (js/theme.js). -->
   <script>try { const t = localStorage.getItem('tb-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}</script>
-  <link rel="stylesheet" href="styles.css?v=20261231e" />
+  <link rel="stylesheet" href="styles.css?v=20270101a" />
 </head>
 <body class="plan-active">
 <div id="app">
@@ -86,6 +86,11 @@
       <div id="week-plan-report" class="import-report-wrap"></div>
     </div>
     <div id="plan-wizard" class="plan-wizard"></div>
+    <details class="dash-extras organize-backlog" open>
+      <summary id="notes-summary">Notes</summary>
+      <p class="notes-msg" id="notes-msg" role="status"></p>
+      <div id="notes-panel"></div>
+    </details>
     <details class="dash-extras organize-backlog" open>
       <summary id="someday-summary">Backlog</summary>
       <div id="someday-panel" class="someday-panel"></div>
@@ -239,11 +244,16 @@
     <p class="mobile-only-note">Recurring events and the year setup are edited on a computer.</p>
   </div>
 
-  <!-- Add a task from any tab without leaving it (Organize has its own field). -->
-  <button type="button" id="quick-add-btn" class="quick-add-btn" popovertarget="quick-add" aria-label="Add a task">+</button>
-  <div id="quick-add" class="quick-add" popover aria-label="Add a task">
+  <!-- Add a task or a note from any tab without leaving it. -->
+  <button type="button" id="quick-add-btn" class="quick-add-btn" popovertarget="quick-add" aria-label="Add a task or a note">+</button>
+  <div id="quick-add" class="quick-add" popover role="dialog" aria-label="Add a task or a note">
+    <div class="seg quick-kind" role="radiogroup" aria-label="What to add">
+      <label><input type="radio" name="quick-kind" value="task" checked data-change="quickKind" data-change-args='["$value"]' /><span>Task</span></label>
+      <label><input type="radio" name="quick-kind" value="note" data-change="quickKind" data-change-args='["$value"]' /><span>Note</span></label>
+    </div>
     <div class="input-row add-row">
       <input type="text" id="quick-input" placeholder="Add a task" aria-label="New task" autofocus data-keydown="quickAddOnEnter" data-keydown-args='["$event"]' />
+      <textarea id="quick-note" rows="3" placeholder="A thought, an idea, a link" aria-label="New note" hidden data-keydown="quickAddOnEnter" data-keydown-args='["$event"]'></textarea>
       <button type="button" class="btn primary" data-click="quickAdd">Add</button>
     </div>
     <p class="quick-msg" id="quick-msg" role="status"></p>
@@ -270,6 +280,6 @@
 </div>
 
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
-<script type="module" src="js/app.js?v=20261231e"></script>
+<script type="module" src="js/app.js?v=20270101a"></script>
 </body>
 </html>

@@ -8,6 +8,7 @@ const LS_DIRTY = 'tb-dirty';
 /** Collections merged record by record. `path` is read from the persisted payload. */
 export const COLLECTIONS = [
   { name: 'tasks', path: ['tasks'] },
+  { name: 'notes', path: ['notes'] },
   { name: 'groups', path: ['groups'] },
   { name: 'projects', path: ['projects'] },
   { name: 'skills', path: ['skills'] },
