@@ -151,8 +151,14 @@ requests · 503 failure.
 - **Limits:** 2 MB a file; per minute 300 requests per address, 120 per box and 5 new boxes per address. Cloudflare
   counts these per location and roughly, so they slow abuse down but aren't exact.
 - **Logs:** Cloudflare's request logs are switched off; the code logs only the kind of error.
-- **EU:** `BOX_JURISDICTION` must say `eu` online. Cloudflare's local runtime can't do that, so local runs say `none`;
-  without the setting the server refuses everything. The EU path itself is therefore untested until the trial.
+- **EU:** `BOX_JURISDICTION` must say `eu` online, from the first real box on: changing it later gives every box another
+  address. Cloudflare's local runtime can't do that, so local runs say `none`; without the setting the server refuses
+  everything. Box ids are logged outside the EU for billing, whatever the setting.
+- **Trial on Cloudflare,** 31 Dec 2026, on the owner's account: going online, making, reading and deleting a box, two
+  saves at once and another token all worked with boxes in the EU. The trial server was removed. Whether that
+  account is on the free plan is still to be confirmed by the owner.
+- **Login for Wrangler:** `account:read user:read workers_scripts:write` is enough to go online. `wrangler delete` removes the
+  server with it too, but then ends with an error, because it also looks for containers and KV data.
 - **Deleted data:** Cloudflare can restore a box to any point in the past 30 days. Its docs don't say whether that
   also holds after a deletion, so the privacy text should say "gone from our server at once, from Cloudflare's
   backups within 30 days" unless Cloudflare confirms otherwise.
@@ -160,9 +166,6 @@ requests · 503 failure.
   keeps working on the device.
 
 ## Open
-- Whether Cloudflare's EU data location works on the free plan. Checked again on 31 Dec 2026: the docs name no plan
-  either way, so only a trial or Cloudflare can tell. It must be settled before the first real box, because changing
-  it later gives every box another address. Box ids are logged outside the EU for billing, whatever the setting.
 - Whether the owner's own data moves to a box: the desktop assistant reads it from the GitHub repo today.
 - QR code: drawing and reading one needs code we don't have; no new dependency without asking.
 - Wrangler 4.175.0 brings `ws` 8.23.1, which has known crash bugs. It only runs on the developer's machine, never
