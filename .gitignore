@@ -9,3 +9,6 @@ supabase/.temp/
 .playwright-mcp/
 # Ideas collected by tab-rescue and yt-extract; stays on this machine
 /INBOX.md
+# Box server: tools and local test boxes
+/server/node_modules/
+/server/.wrangler/

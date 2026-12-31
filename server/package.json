@@ -1,0 +1,13 @@
+{
+  "name": "shijin-box-server",
+  "private": true,
+  "type": "module",
+  "license": "AGPL-3.0-only",
+  "scripts": {
+    "dev": "wrangler dev --local",
+    "test": "node --test runtime.test.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "4.175.0"
+  }
+}

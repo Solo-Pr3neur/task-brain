@@ -43,10 +43,46 @@ sync can share that code and differ only in where the file is and whether it is 
 5. **Staging trial** with the owner's staging data on three devices for a week.
 6. **Release,** with a privacy text.
 
+## Design: server (slice 3)
+Code: `server/worker.js`, one Cloudflare Worker and one SQLite Durable Object per box. Not online. The rules
+are tested with stand-ins (`tests/box-server.test.mjs`, part of the normal tests) and again in Cloudflare's local
+runtime (`cd server && npm install && npm test`, no account needed). Wrangler is a development tool in `server/` only
+(owner, 31 Dec 2026).
+
+Everything is on `/box`, with the access token as `Authorization: Bearer`. The server hashes the token to find the
+box, so no id or token is ever in a URL.
+
+| Call | Answer |
+|---|---|
+| `GET` | 200 with the file and its `Box-Version`, or 404 |
+| `PUT` with `Box-Version: new` | 201, or 409 if the box exists |
+| `PUT` with the version last read | 200 and the new version · 409 someone else saved, merge again · 404 the box is gone |
+| `DELETE` | 204, also when there was nothing |
+
+Others: 400 empty file · 401 no valid token · 403 another website · 413 too large · 428 no version · 429 too many
+requests · 503 failure.
+- **Versions are random,** so a deleted and re-made box never matches a version from before.
+- **Stored per box:** the file, its version and the day it was last used. No token or address.
+- **Unused boxes** are removed after 12 months (owner, 31 Dec 2026). Reading counts as use. The check runs every
+  30 days, so removal comes 12 to 13 months after the last use. A device that still has the plan can put it back.
+- **Limits:** 2 MB a file; per minute 300 requests per address, 120 per box and 5 new boxes per address. Cloudflare
+  counts these per location and roughly, so they slow abuse down but aren't exact.
+- **Logs:** Cloudflare's request logs are switched off; the code logs only the kind of error.
+- **EU:** `BOX_JURISDICTION` must say `eu` online. Cloudflare's local runtime can't do that, so local runs say `none`;
+  without the setting the server refuses everything. The EU path itself is therefore untested until the trial.
+- **Deleted data:** Cloudflare can restore a box to any point in the past 30 days. Its docs don't say whether that
+  also holds after a deletion, so the privacy text should say "gone from our server at once, from Cloudflare's
+  backups within 30 days" unless Cloudflare confirms otherwise.
+- **Free plan:** 5 GB in total, 100,000 requests a day. Past a daily limit, sync stops until midnight UTC; the app
+  keeps working on the device.
+
 ## Open
-- Whether Cloudflare's EU data location works on the free plan; its docs don't say. Check before going online.
+- Whether Cloudflare's EU data location works on the free plan. Checked again on 31 Dec 2026: the docs name no plan
+  either way, so only a trial or Cloudflare can tell. It must be settled before the first real box, because changing
+  it later gives every box another address. Box ids are logged outside the EU for billing, whatever the setting.
 - Whether the owner's own data moves to a box: the desktop assistant reads it from the GitHub repo today.
 - QR code: drawing and reading one needs code we don't have; no new dependency without asking.
-- Boxes nobody opens any more: how long they are kept.
+- Wrangler 4.175.0 brings `ws` 8.23.1, which has known crash bugs. It only runs on the developer's machine, never
+  online. The fixed 8.23.4 is newer than our 14-day waiting time; update it from 1 Jan 2027.
 - Data version: a box can be newer than the app on another device. GitHub sync already refuses to save over newer
   data (`refuseNewer` in `js/sync.js`); the box needs the same.
