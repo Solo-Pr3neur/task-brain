@@ -3,13 +3,13 @@
  * backlog items due for review, and assistant work that finished or failed. Each item carries its
  * own decisions, so nothing hides behind a collapsed panel.
  */
-import { state, esc, dayLabel } from './state.js';
+import { state, esc } from './state.js';
 import { slippedTasks } from './blocks.js';
 import { somedayDue } from './someday.js';
 import { taskAgentStatus } from './agent-core.js';
 import { domainLabel, domainDotHTML, normalizeDomainId } from './domains.js';
 import { act } from './actions.js';
-import { getProject } from './projects.js';
+import { taskDetailsHTML } from './task-details.js';
 import { openDashEdit, openFullCard } from './dashboard-edit.js';
 
 /** The items, most urgent first: slipped (most misses first), then reviews, then assistant results. */
@@ -34,27 +34,11 @@ function textHTML(t, kindHTML) {
   const open = state.needsOpenId === t.id;
   return `<button type="button" class="needs-text" aria-expanded="${open}" ${act('needsToggle', t.id)}>
       <span class="needs-kind">${kindHTML}</span>
-      <span class="needs-name">${domainDotHTML(normalizeDomainId(t.domain))}${esc(t.name)}<span class="needs-chevron" aria-hidden="true"></span></span>
+      <span class="needs-name">${domainDotHTML(normalizeDomainId(t.domain))}${esc(t.name)}<span class="chevron" aria-hidden="true"></span></span>
     </button>`;
 }
 
-function detailsHTML(t) {
-  if (state.needsOpenId !== t.id) return '';
-  const project = getProject(t.projectId || t.project);
-  const subs = (t.subtasks || []).filter(s => s.text);
-  const facts = [
-    project && esc(project.name),
-    t.duration && `${esc(t.duration)} min`,
-    t.date && `planned ${esc(dayLabel(t.date))}${t.start ? ` at ${esc(t.start)}` : ''}`,
-    t.missed && t.missed.length && `missed ${t.missed.map(d => esc(dayLabel(d))).join(', ')}`,
-  ].filter(Boolean).join(' · ');
-  return `<div class="needs-details">
-      ${facts ? `<p class="needs-facts">${facts}</p>` : ''}
-      ${t.note ? `<p class="needs-note">${esc(t.note)}</p>` : '<p class="needs-facts">No note yet.</p>'}
-      ${subs.length ? `<ul>${subs.map(s => `<li>${esc(s.text)}</li>`).join('')}</ul>` : ''}
-      <button type="button" class="pill" ${act('needsEdit', t.id)}>Edit</button>
-    </div>`;
-}
+const detailsHTML = t => (state.needsOpenId === t.id ? taskDetailsHTML(t) : '');
 
 export function needsToggle(id) {
   state.needsOpenId = state.needsOpenId === id ? null : id;

@@ -60,3 +60,15 @@ test('saving the full card keeps the exact time when day and window did not chan
   document.getElementById = before;
   assert.equal(t.start, '09:40');
 });
+
+test('an open board row shows its note under it, escaped', async () => {
+  const { boardRowHTML } = await import('../js/project-board.js');
+  const t = normalizeTask({ id: 'r', name: 'r', domain: 'Personal', note: '<b>note</b>' });
+  state.tasks = [t];
+  state.boardOpenId = null;
+  assert.ok(!boardRowHTML(t).includes('task-details'));
+  state.boardOpenId = 'r';
+  const html = boardRowHTML(t);
+  assert.ok(html.includes('aria-expanded="true"') && html.includes('&lt;b&gt;note&lt;/b&gt;') && !html.includes('<b>note'));
+  state.boardOpenId = null;
+});
