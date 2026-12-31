@@ -7,7 +7,7 @@ expires: 2027-01-31
 
 # Encrypted sync: staging server and test week
 
-Ordered by dependency: 1 → 2 → 3. State: 31 Dec 2026, branch `feature/box-staging` on top of `staging` at a35fd17.
+Ordered by dependency: 1 → 2 → 3. State: 31 Dec 2026, branch `feature/box-staging` on top of `staging` at 316a9c2.
 `[L]` is the laptop this repo's worktree is on. You can stop after any step; the published site is not touched.
 
 ### 1. Put the staging server online                                    [operator]
