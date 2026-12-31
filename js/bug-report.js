@@ -1,11 +1,11 @@
-// "Report a bug": opens a prefilled new-issue page on the app's public GitHub repo.
-// No token and no data leave the page by themselves: the reporter sees the issue form, can edit it,
-// and submits it with their own GitHub login. Only the view, app version, site, browser, viewport and
-// the last few error messages (redacted) are filled in. Nothing from data.json, ever.
+// "Report a problem": an email with the details filled in, the same text to copy, or a public GitHub issue.
+// Nothing leaves the page by itself: the reporter sees the text and sends it. Only the view, app version,
+// site, browser, viewport and the last few error messages (redacted) are filled in. Nothing from data.json, ever.
 //
-// The `goblin` label in the URL is applied only when the reporter has triage rights on the repo (the
+// The `goblin` label in the GitHub link is applied only when the reporter has triage rights on the repo (the
 // owner). For anyone else GitHub drops it, so a stranger's report never reaches the pr-goblin runner.
 
+export const REPORT_EMAIL = 'shijin@anastasov.eu';
 export const REPORT_REPO = 'Solo-Pr3neur/task-brain';
 export const REPORT_LABEL = 'goblin';
 
@@ -73,6 +73,31 @@ export function buildReportUrl(ctx) {
   return `https://github.com/${ctx.repo || REPORT_REPO}/issues/new?${params}`;
 }
 
+/** The same report as plain text, for an email or the clipboard. */
+export function buildReportText(ctx, maxErrors = MAX_ERRORS) {
+  const errors = (ctx.errors || []).slice(maxErrors ? -maxErrors : Infinity);
+  return ['What happened:', '', '', 'What I expected:', '', '', '---', 'Added by the app:',
+    `View: ${ctx.view || 'unknown view'}`,
+    `App version: ${ctx.version || 'unknown'}`,
+    `Site: ${ctx.site || 'unknown'}`,
+    `Browser: ${ctx.userAgent || 'unknown'}`,
+    `Viewport: ${ctx.viewport || 'unknown'}`,
+    `Recent errors: ${errors.length ? '' : 'none'}`.trim(),
+    ...errors.map(e => `${e.at} ${e.msg}${e.n > 1 ? ` (×${e.n})` : ''}`),
+  ].join('\n');
+}
+
+/** Some mail apps cut or ignore long links, so the oldest errors go first; "Copy report" has them all. */
+const MAX_MAILTO_LEN = 1900;
+export function buildMailto(ctx) {
+  const subject = encodeURIComponent(`Shijin: ${ctx.view || 'problem'}`);
+  const link = n => `mailto:${REPORT_EMAIL}?subject=${subject}&body=${encodeURIComponent(buildReportText(ctx, n).replace(/\n/g, '\r\n'))}`;
+  for (let n = Math.min(MAX_ERRORS, (ctx.errors || []).length); n > 0; n--) {
+    if (link(n).length <= MAX_MAILTO_LEN) return link(n);
+  }
+  return link(0).replace(encodeURIComponent('Recent errors: none'), encodeURIComponent((ctx.errors || []).length ? 'Recent errors: see "Copy report"' : 'Recent errors: none'));
+}
+
 function currentView() {
   const tab = document.querySelector('.phase-tab.active');
   const parts = [tab ? tab.textContent.replace(/[^\p{L}\p{N} ]/gu, '').trim() : ''];
@@ -110,13 +135,25 @@ function captureErrors() {
 // Installed on import: app.js imports this module first, so errors from the modules after it are kept too.
 if (typeof window !== 'undefined' && typeof document !== 'undefined') captureErrors();
 
-/** Point the footer link at a prefilled issue. Call once the page is up. */
+/** Fill the report box with the view and errors as they are when it opens. Call once the page is up. */
 export function initBugReport() {
-  const link = document.getElementById('report-bug');
-  if (!link) return;
-  // Build the URL at click time so it carries the view and errors as they are now.
-  const refresh = () => { link.href = buildReportUrl(currentContext()); };
-  link.addEventListener('click', refresh);
-  link.addEventListener('auxclick', refresh);
-  link.addEventListener('contextmenu', refresh);
+  const box = document.getElementById('report-box');
+  if (!box) return;
+  const el = id => document.getElementById(id);
+  let ctx = null;
+  const msg = text => { el('report-msg').textContent = text; };
+  box.addEventListener('beforetoggle', e => {
+    if (e.newState !== 'open') return;
+    ctx = currentContext();
+    el('report-email').href = buildMailto(ctx);
+    el('report-github').href = buildReportUrl(ctx);
+    msg('');
+  });
+  el('report-email').addEventListener('click', () => msg('No mail app opened? Copy the report and send it yourself.'));
+  el('report-copy').addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(buildReportText(ctx || currentContext()));
+      msg(`Copied. Paste it into a mail to ${REPORT_EMAIL} and add what happened.`);
+    } catch { msg('Copying was blocked by the browser. Use the email button instead.'); }
+  });
 }
