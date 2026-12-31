@@ -40,6 +40,6 @@ test('a break shows as Now right after the task, never in the next list', async 
     normalizeTask({ id: 'b', name: 'Call', date: '2026-10-29', start: '15:00', duration: 30 }),
   ];
   const mine = list => list.filter(i => i.kind === 'task' || i.kind === 'recovery');
-  assert.deepEqual(mine(dayAgenda('2026-10-29', 8 * 60).next).map(i => i.name), ['Research']);
+  assert.deepEqual(mine(dayAgenda('2026-10-29', 8 * 60).next).map(i => i.name), ['Research', 'Call']);
   assert.deepEqual(mine(dayAgenda('2026-10-29', 11 * 60 + 2).now).map(i => i.kind), ['recovery']);
 });

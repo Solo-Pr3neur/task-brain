@@ -1,5 +1,7 @@
 /**
  * Data version 20: domains are the user's own list (`customDomains`), no longer names in the code.
+ * Data version 21: the year can be empty: `yearRhythm.plannedRest` (absent = true, the rest protocol is on) and an
+ * empty `dayBlocks` list means none. Before 21 an empty list stood for the two blocks the app came with.
  * Pure: takes a payload, returns an upgraded copy (or the same object when there is nothing to do).
  * Runs on every payload that comes in: this device's, the synced one, and a loaded copy.
  */
@@ -16,7 +18,7 @@ const BEFORE_V20 = [
 /** Projects the app made by itself, with the domain each came with. */
 const PROJECTS_BEFORE_V20 = { 'swing-shuffle': 'SwingShuffle', alfa: 'ALFA', dorst: 'Dorst' };
 
-export const DATA_VERSION = 20;
+export const DATA_VERSION = 21;
 
 /** What a new user starts with. */
 export function defaultDomains() {
@@ -29,7 +31,27 @@ export function defaultDomains() {
 export const domainKey = s => String(s || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
 
 export function upgradePayload(d) {
-  if (!d || typeof d !== 'object' || Number(d.version) >= 20) return d;
+  if (!d || typeof d !== 'object' || Number(d.version) >= DATA_VERSION) return d;
+  return blocksTo21(Number(d.version) >= 20 ? d : domainsTo20(d));
+}
+
+/** The blocks every plan had before version 21. */
+export function blocksBefore21() {
+  return [
+    { id: 'deep-work', name: 'Deep work', weekdays: [0, 1, 2, 3, 4], startMin: 9 * 60, endMin: 12 * 60, rule: 'leverage', activity: null },
+    { id: 'training', name: 'Training', weekdays: [0, 1, 2, 3, 4], startMin: 12 * 60, endMin: 13 * 60, rule: 'event', activity: null },
+  ];
+}
+
+function blocksTo21(d) {
+  const has = v => Array.isArray(v) && v.length > 0;
+  const own = d.yearRhythm && d.yearRhythm.dayBlocks;
+  if (has(own) || (!own && has(d.dayBlocks))) return { ...d, version: 21 };
+  if (!d.yearRhythm) return { ...d, version: 21, dayBlocks: blocksBefore21() };
+  return { ...d, version: 21, yearRhythm: { ...d.yearRhythm, dayBlocks: blocksBefore21() } };
+}
+
+function domainsTo20(d) {
   const list = v => (Array.isArray(v) ? v : []);
   const used = new Set();
   const byKey = new Map();

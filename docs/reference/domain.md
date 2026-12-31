@@ -12,6 +12,8 @@ Enums and field shapes: `schema/plan.schema.json`. CSV input: [week-plan-csv.md]
 ## Domains and projects
 - Domains are the user's own list (`customDomains` in the data, since version 20). A new user starts with `Work` and
   `Personal`. `Personal` always exists, because work without a domain lands there; it can be renamed.
+- A first visit asks three questions (`js/start.js`): domains, the work week, first tasks. The first two are this
+  device's defaults, not edits, so an existing plan that is connected later wins.
 - Tasks point at a domain's `id`, so renaming changes only the label. The old name stays as an alias for imports.
 - A record naming a domain the list doesn't have brings that domain back; it is never moved to another one.
 - An import adds the domains it names that aren't in the list yet, and says so in its report.

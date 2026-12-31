@@ -11,22 +11,13 @@ export {
 
 const WEEKDAY_NAMES = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
 
-export function defaultDayBlocks() {
-  return [
-    { id: 'deep-work', name: 'Deep work', weekdays: [0, 1, 2, 3, 4], startMin: 9 * 60, endMin: 12 * 60, rule: 'leverage', activity: null },
-    { id: 'training', name: 'Training', weekdays: [0, 1, 2, 3, 4], startMin: 12 * 60, endMin: 13 * 60, rule: 'event', activity: null },
-  ];
-}
-
 export function normalizeDayBlocks(raw) {
-  const base = defaultDayBlocks();
-  const list = Array.isArray(raw) && raw.length ? raw : base;
-  return list.map((b, i) => {
+  return (Array.isArray(raw) ? raw : []).map((b, i) => {
     const rule = b.rule === 'leverage' || b.rule === 'event' || b.rule === 'any' ? b.rule : 'any';
     const activity = ['research', 'communicate', 'act', 'learn'].includes(b.activity) ? b.activity : null;
     let weekdays = Array.isArray(b.weekdays)
       ? b.weekdays.map(n => Math.round(Number(n))).filter(n => n >= 0 && n <= 6)
-      : base[0].weekdays;
+      : [0, 1, 2, 3, 4];
     if (!weekdays.length) weekdays = [0, 1, 2, 3, 4];
     const rawStart = Math.round(Number(b.startMin));
     // 0 (midnight) is a real start; only missing or invalid values fall back to 09:00.
@@ -58,9 +49,9 @@ export function normalizeDayBlocks(raw) {
 }
 
 export function dayBlocks() {
-  if (!state.yearRhythm) return defaultDayBlocks();
-  if (!Array.isArray(state.yearRhythm.dayBlocks) || !state.yearRhythm.dayBlocks.length) {
-    state.yearRhythm.dayBlocks = normalizeDayBlocks(null);
+  if (!state.yearRhythm) return [];
+  if (!Array.isArray(state.yearRhythm.dayBlocks)) {
+    state.yearRhythm.dayBlocks = [];
   }
   return state.yearRhythm.dayBlocks;
 }
@@ -95,7 +86,7 @@ let paintCache = { key: null, cells: null };
 /** paintYear() for the current rhythm, recomputed only when the rhythm settings change. */
 function paintedCells() {
   const r = state.yearRhythm;
-  const key = JSON.stringify([r.yearStartMonday, r.cycles, r.deepRest, r.vacations, r.workSchedule]);
+  const key = JSON.stringify([r.yearStartMonday, r.plannedRest, r.cycles, r.deepRest, r.vacations, r.workSchedule]);
   if (key !== paintCache.key) paintCache = { key, cells: paintYear(r) };
   return paintCache.cells;
 }
