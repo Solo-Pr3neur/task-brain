@@ -20,6 +20,9 @@ const recent = [];
 export function redact(text) {
   return String(text)
     .replace(/\b(gh[pousr]_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{16,})/g, '[token]')
+    // The recovery code of encrypted sync, and the keys made from it.
+    .replace(/\b(?:[0-9A-Z]{5}[-\s]?){5}[0-9A-Z]{5}\b/gi, '[code]')
+    .replace(/\b[0-9a-f]{64}\b/gi, '[key]')
     .replace(/\b(Bearer|token)\s+[A-Za-z0-9._\-]{8,}/gi, '$1 [token]')
     .replace(/(api\.github\.com\/repos|github\.com|raw\.githubusercontent\.com)\/[^/\s"')]+\/[^/\s"')]+/gi, '$1/<owner>/<repo>')
     .replace(/(https?:\/\/[^\s?#"')]+)[?#][^\s"')]*/g, '$1')

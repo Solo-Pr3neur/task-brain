@@ -63,10 +63,10 @@ export async function newCode() {
 export async function readCode(typed) {
   needSupport();
   const chars = String(typed ?? '').toUpperCase().replace(/[\s\p{Pd}\p{Cf}\u2212]/gu, '').replace(/O/g, '0').replace(/[IL]/g, '1');
-  if (chars.length !== SECRET_CHARS + CHECK_CHARS) throw new BoxError('bad-code', 'The code has the wrong length.');
-  if ([...chars].some(c => !ALPHABET.includes(c))) throw new BoxError('bad-code', 'The code has a character that is never used.');
+  if (chars.length !== SECRET_CHARS + CHECK_CHARS) throw new BoxError('bad-code', `The code has ${SECRET_CHARS + CHECK_CHARS} letters and digits, and this has ${chars.length}.`);
+  if ([...chars].some(c => !ALPHABET.includes(c))) throw new BoxError('bad-code', 'The code has a sign in it that our codes never use. Compare it with the other device.');
   if (await checkChars(chars.slice(0, SECRET_CHARS)) !== chars.slice(SECRET_CHARS)) {
-    throw new BoxError('bad-code', 'The code has a typing error.');
+    throw new BoxError('bad-code', 'There is a typing error in the code. Compare it with the other device.');
   }
   return group(chars);
 }

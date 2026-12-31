@@ -21,6 +21,7 @@ export function save() {
     state.editGen = (state.editGen || 0) + 1;
     // Whether or not sync is connected yet: edits made offline must merge, not be replaced, on the first pull.
     setDirty(true);
+    deps.planChanged();
   }
   // Only auto-push after a successful boot pull (or confirmed empty remote).
   // Prevents one device's localStorage from overwriting the shared data.json.

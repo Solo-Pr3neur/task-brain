@@ -105,8 +105,8 @@ and a hash of the newest file it has fully taken in or saved (`markOf`, `compare
 - **Lost device:** make a new code and box, delete the old box, and join every other device again. One device can't be
   removed on its own, and the plan already on the lost one stays readable there.
 - The code stays on the device so it can be shown again. Anyone who can use the unlocked device can read it, and so
-  can any script in the page. That includes SheetJS, which `index.html` loads from `cdn.sheetjs.com` without an
-  integrity check: **pin it or host it ourselves before the code is stored in the app.**
+  can any script in the page. SheetJS, from `cdn.sheetjs.com`, is locked to one exact file (`integrity` in `index.html`):
+  after an update of it, the hash has to change too.
 - The page itself comes from our host: whoever controls that could serve code that reads plans. Encryption protects
   against the sync server, not against a changed app. The privacy text must not promise more.
 - Staging and the published site use separate servers and storage, so a real code can't reach a real box from staging.
@@ -116,12 +116,26 @@ and a hash of the newest file it has fully taken in or saved (`markOf`, `compare
 **Review:** Claude Opus, 31 Dec 2026: sound, with fixes, all made here or written as rules above. Neon had no quota
 left; it reviews the module before release.
 
+## Design: in the app (slice 4)
+`js/box-sync.js` does the syncing, `js/box-ui.js` the part of the data panel. Not visible anywhere online yet: `SERVERS` in
+`js/box-sync.js` lists the addresses that have a server, today only `localhost`.
+- **When it syncs:** at start, 3 seconds after an edit, when the app is opened again or left with something unsent, when
+  the network is back, and every 5 minutes while it is open. After a failure, again after a minute.
+- **Sends only when something differs** (`samePlan` in `js/merge.js`), so devices don't keep answering each other.
+- **Joining:** a device with tasks or notes asks "combine" or "use the other plan" (with Undo); an empty one just takes it.
+- **A new box** is made only by "Start on this device" (`tb-box-new` marks a start that isn't confirmed yet).
+- **Next to GitHub:** both can be on. What one brings in, the other sends on.
+- **Without the QR code** in the first version (owner, 31 Dec 2026): the code is typed or pasted.
+
+To try it on one computer: `cd server && npm run dev`, then `python3 -m http.server 8000` in the repo, and open
+`http://localhost:8000` in two browsers. Only `localhost`, not `127.0.0.1`.
+
 ## Slices
 1. **Save a copy / Load a copy.** Done (#58): `js/copy.js`.
 2. **Encryption and code,** as a separate module with fixed test values. Neon (Gemini 4) reviews it before
    anything uses it.
 3. **Server,** run locally with tests: two devices writing at once, wrong code, too large, deleted box.
-4. **Connect the app:** "Use on another device", QR code, recovery code, "Sync now", "Delete my data".
+4. **Connect the app.** Done, on `localhost` only: "Use on another device", recovery code, "Sync now", "Delete my data".
    GitHub sync keeps working next to it.
 5. **Staging trial** with the owner's staging data on three devices for a week.
 6. **Release,** with a privacy text.
@@ -155,8 +169,7 @@ requests · 503 failure.
   address. Cloudflare's local runtime can't do that, so local runs say `none`; without the setting the server refuses
   everything. Box ids are logged outside the EU for billing, whatever the setting.
 - **Trial on Cloudflare,** 31 Dec 2026, on the owner's account: going online, making, reading and deleting a box, two
-  saves at once and another token all worked with boxes in the EU. The trial server was removed. Whether that
-  account is on the free plan is still to be confirmed by the owner.
+  saves at once and another token all worked with boxes in the EU, on the free plan. The trial server was removed.
 - **Login for Wrangler:** `account:read user:read workers_scripts:write` is enough to go online. `wrangler delete` removes the
   server with it too, but then ends with an error, because it also looks for containers and KV data.
 - **Deleted data:** Cloudflare can restore a box to any point in the past 30 days. Its docs don't say whether that
@@ -167,7 +180,7 @@ requests · 503 failure.
 
 ## Open
 - Whether the owner's own data moves to a box: the desktop assistant reads it from the GitHub repo today.
-- QR code: drawing and reading one needs code we don't have; no new dependency without asking.
+- QR code: after the first version. Drawing and reading one needs code we don't have; ask before adding any.
 - Wrangler 4.175.0 brings `ws` 8.23.1, which has known crash bugs. It only runs on the developer's machine, never
   online. The fixed 8.23.4 is newer than our 14-day waiting time; update it from 1 Jan 2027.
 - Data version: a box can be newer than the app on another device. GitHub sync already refuses to save over newer
