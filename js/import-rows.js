@@ -1,6 +1,6 @@
 /** Reading one imported cell or CSV row: domains, lengths, priority, who. */
 import { state, mondayOnOrBefore, addDaysLocal, DEFAULT_DURATION } from './state.js';
-import { allDomains, findDomain } from './domains.js';
+import { addCustomDomain, allDomains, findDomain } from './domains.js';
 import { domainKey } from './upgrade.js';
 import { ensureProjectForDomain } from './projects.js';
 
@@ -16,7 +16,19 @@ export function resolveDomainProject(rawDomain) {
   if (hit) return { ...hit, warnings: [] };
   const p = (state.projects || []).find(x => x.id !== 'unassigned' && domainKey(x.name) === domainKey(raw));
   if (p) return { domain: p.domain, project: p.name, warnings: [] };
-  return { domain: 'Personal', project: raw, warnings: [`Domain "${raw}" is not known — made a project under Personal`] };
+  return { domain: null, project: null, unknown: raw, warnings: [] };
+}
+
+/** Domains a plan names that the list doesn't have yet are added to it. Returns the report rows. */
+export function addDomainsFromItems(items) {
+  const rows = [];
+  items.forEach((item, i) => {
+    if (!String(item.name || '').trim()) return;
+    const { unknown } = resolveDomainProject(item.domain || item.projectDomain);
+    if (!unknown || !addCustomDomain(unknown).ok) return;
+    rows.push({ row: item._row ?? i + 1, level: 'info', message: `New domain added ("${unknown}")` });
+  });
+  return rows;
 }
 
 export function ensureProjectRecord(domain, projectLabel) {

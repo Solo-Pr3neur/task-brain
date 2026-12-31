@@ -136,6 +136,44 @@ export function renameDomain(id, label) {
   return true;
 }
 
+/** Everything in one domain moves to another; the name that goes away stays as an alias. */
+export function mergeDomain(fromId, intoId) {
+  const from = state.customDomains.find(d => d.id === fromId);
+  if (!from || fromId === intoId || fromId === FALLBACK.id) return false;
+  let into = state.customDomains.find(d => d.id === intoId);
+  if (!into && intoId === FALLBACK.id) { into = { ...FALLBACK }; state.customDomains.push(into); }
+  if (!into) return false;
+  const move = x => { if (x && x.domain === fromId) x.domain = intoId; };
+  [...(state.tasks || []), ...((state.yearRhythm && state.yearRhythm.dayBlocks) || [])].forEach(move);
+  (state.developHypotheses || []).forEach(h => move(h && h.area));
+  [...(state.projects || []), ...(state.customProjects || [])].forEach(p => {
+    move(p);
+    if (Array.isArray(p.domains)) p.domains = [...new Set(p.domains.map(d => (d === fromId ? intoId : d)))];
+  });
+  const known = new Set([into.label, ...normalizeAliases(into.aliases).map(a => a.name)].map(domainKey));
+  const extra = normalizeAliases([from.label, ...(from.aliases || [])]).filter(a => !known.has(domainKey(a.name)) && known.add(domainKey(a.name)));
+  if (extra.length) into.aliases = [...normalizeAliases(into.aliases), ...extra];
+  state.customDomains = state.customDomains.filter(d => d.id !== fromId);
+  if (state.domainColors) delete state.domainColors[fromId];
+  if (Array.isArray(state.collapsedDomains)) state.collapsedDomains = state.collapsedDomains.filter(id => id !== fromId);
+  return true;
+}
+
+/**
+ * Two devices can each add a domain with one name under different ids (an import on one that wasn't synced yet).
+ * Which id stays depends only on the ids, so every device picks the same one.
+ */
+export function mergeSameNameDomains() {
+  const rank = d => (d.id === FALLBACK.id ? '' : d.id);
+  const keep = new Map();
+  allDomains().slice().sort((a, b) => (rank(a) < rank(b) ? -1 : 1)).forEach(d => {
+    const key = domainKey(d.label);
+    if (!key) return;
+    if (keep.has(key)) mergeDomain(d.id, keep.get(key));
+    else keep.set(key, d.id);
+  });
+}
+
 export function isDomainCollapsed(domainId) {
   if (!Array.isArray(state.collapsedDomains)) {
     // Default: collapse domains with no tasks
