@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import worker, { Box, MAX_BYTES, addressKey, boxIdFromToken } from '../server/worker.js';
+import worker, { Box } from '../server/worker.js';
+import { MAX_BYTES, addressKey, boxIdFromToken } from '../server/request.js';
 
 // Stand-ins for Cloudflare's storage and limiters, so the rules run in Node. They don't prove how the real
 // runtime orders two requests; that needs a run in Cloudflare's own local runtime.
@@ -18,9 +19,11 @@ function server(limits = {}) {
         const data = new Map();
         const storage = {
           kv: { get: k => structuredClone(data.get(k)), put: (k, v) => { data.set(k, structuredClone(v)); } },
-          deleteAll: async () => data.clear(),
+          deleteAll: async () => { data.clear(); object.alarmAt = null; },
+          setAlarm: async at => { object.alarmAt = at; },
         };
-        objects.set(id, { data, box: new Box({ storage }) });
+        const object = { data, alarmAt: null, box: new Box({ storage }) };
+        objects.set(id, object);
       }
       return { fetch: (url, init) => objects.get(id).box.fetch(new Request(url, init)) };
     },
@@ -125,11 +128,12 @@ test('a deleted box is empty, stays deleted for other devices, and old versions 
   assert.equal((await call('PUT', { version: old, body: 'late' })).status, 409);
 });
 
-test('only the version and the file are stored', async () => {
+test('only the file, its version and the day of use are stored', async () => {
   const { call, objects } = server();
   await call('PUT', { version: 'new', body: 'one' });
   const { data } = [...objects.values()][0];
-  assert.deepEqual([...data.keys()], ['box']);
+  assert.deepEqual([...data.keys()], ['box', 'usedDay']);
+  assert.equal(data.get('usedDay'), Math.floor(Date.now() / 86400000));
   assert.deepEqual(Object.keys(data.get('box')).sort(), ['bytes', 'version']);
 });
 
@@ -189,4 +193,42 @@ test('a failure answers 503, and nothing of the request is logged', async () => 
     assert.equal((await call('PUT', { version: 'new', body: 'secret-body' })).status, 503);
   } finally { names.forEach((n, i) => { console[n] = real[i]; }); }
   assert.deepEqual(lines, ['box request failed Error']);
+});
+
+test('a box is removed after a year without use, and reading counts as use', async t => {
+  const DAY = 86400000;
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2027-01-01T12:00:00Z') });
+  const { call, objects } = server();
+  await call('PUT', { version: 'new', body: 'one' });
+  const object = [...objects.values()][0];
+  /** Let days pass; Cloudflare's part is to call alarm() at the planned time. */
+  const pass = async days => {
+    const end = Date.now() + days * DAY;
+    while (object.alarmAt !== null && object.alarmAt <= end) {
+      t.mock.timers.setTime(object.alarmAt);
+      object.alarmAt = null;
+      await object.box.alarm();
+    }
+    t.mock.timers.setTime(end);
+  };
+  await pass(360);
+  assert.equal((await call('GET')).status, 200);
+  await pass(360);
+  assert.equal(await bytes(await call('GET')), 'one', 'kept: it was read in between');
+  await pass(366 + 30);
+  assert.equal((await call('GET')).status, 404);
+  assert.equal(object.data.size, 0);
+  assert.equal(object.alarmAt, null, 'no more checks for a removed box');
+  assert.equal((await call('PUT', { version: 'new', body: 'back' })).status, 201, 'a device can put its plan back');
+});
+
+test('without a clear place for the boxes nothing is stored', async () => {
+  for (const place of [undefined, '', 'EU', 'us']) {
+    const { call, env, objects } = server();
+    env.BOX_JURISDICTION = place;
+    const real = console.error;
+    console.error = () => {};
+    try { assert.equal((await call('PUT', { version: 'new', body: 'x' })).status, 503); } finally { console.error = real; }
+    assert.equal(objects.size, 0);
+  }
 });

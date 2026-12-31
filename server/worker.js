@@ -4,44 +4,22 @@
  * from the token, so there is no permission to store and no id in a URL. Never log a request.
  * Rules and limits: docs/work/2026-12-31-encrypted-sync.md.
  */
-export const MAX_BYTES = 2 * 1024 * 1024;
+import { addressKey, boxIdFromToken, readBody } from './request.js';
+
 const VERSION_HEADER = 'Box-Version';
 const NEW_BOX = 'new';
 
 const answer = (status, body = null, headers = {}) => new Response(body, { status, headers });
 
-/** Same rule as boxIdFromToken in js/box-crypto.js. */
-export async function boxIdFromToken(token) {
-  const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('shijin-box-id/1|' + token));
-  return Array.from(new Uint8Array(h), b => b.toString(16).padStart(2, '0')).join('');
-}
-
-/** One home connection owns a whole IPv6 /64, so those count as one address. */
-export function addressKey(ip) {
-  if (!ip || !ip.includes(':')) return ip || 'unknown';
-  const start = ip.split('::')[0].split(':').filter(Boolean).slice(0, 4);
-  while (start.length < 4) start.push('0');
-  return start.map(p => p.toLowerCase().replace(/^0+(?=.)/, '')).join(':');
-}
-
-/** The body, or null as soon as it is over the limit; Content-Length alone can't be trusted. */
-async function readBody(request) {
-  if (Number(request.headers.get('Content-Length')) > MAX_BYTES) return null;
-  const parts = [];
-  let size = 0;
-  for await (const part of request.body || []) {
-    size += part.length;
-    if (size > MAX_BYTES) return null;
-    parts.push(part);
-  }
-  const bytes = new Uint8Array(size);
-  let at = 0;
-  for (const part of parts) { bytes.set(part, at); at += part.length; }
-  return bytes;
-}
-
 async function within(limiter, key) {
   return (await limiter.limit({ key })).success;
+}
+
+/** Where boxes live must be said outright: a forgotten setting must not put them outside the EU unnoticed. */
+function boxesIn(env) {
+  if (env.BOX_JURISDICTION === 'none') return env.BOXES;
+  if (env.BOX_JURISDICTION !== 'eu') throw new Error('BOX_JURISDICTION is not set');
+  return env.BOXES.jurisdiction('eu');
 }
 
 async function handle(request, env) {
@@ -67,7 +45,7 @@ async function handle(request, env) {
     if (!body.length) return answer(400);
     headers[VERSION_HEADER] = version;
   }
-  const boxes = env.BOX_JURISDICTION ? env.BOXES.jurisdiction(env.BOX_JURISDICTION) : env.BOXES;
+  const boxes = boxesIn(env);
   return boxes.get(boxes.idFromName(id)).fetch('https://box/', { method: request.method, headers, body });
 }
 
@@ -105,10 +83,30 @@ export default {
   },
 };
 
-/** One box. Holds { version, bytes } and nothing else: no token, no address, no time. */
+const DAY = 86400000;
+const KEEP_DAYS = 366;
+const CHECK_DAYS = 30;
+
+/** One box. Holds the file with its version, and the day it was last used: no token, no address. */
 export class Box {
   constructor(ctx) {
     this.storage = ctx.storage;
+  }
+
+  /** Note the day of use, at most one write a day, and plan the next check. */
+  async used() {
+    const today = Math.floor(Date.now() / DAY);
+    if (this.storage.kv.get('usedDay') === today) return;
+    this.storage.kv.put('usedDay', today);
+    await this.storage.setAlarm(Date.now() + CHECK_DAYS * DAY);
+  }
+
+  /** Cloudflare calls this at the planned time: a box nobody used for a year is removed. */
+  async alarm() {
+    const usedDay = this.storage.kv.get('usedDay');
+    if (usedDay === undefined) return;
+    if (Math.floor(Date.now() / DAY) - usedDay >= KEEP_DAYS) await this.storage.deleteAll();
+    else await this.storage.setAlarm(Date.now() + CHECK_DAYS * DAY);
   }
 
   async fetch(request) {
@@ -119,6 +117,7 @@ export class Box {
     if (request.method === 'GET') {
       const box = this.storage.kv.get('box');
       if (!box) return answer(404);
+      await this.used();
       return answer(200, box.bytes, { 'Content-Type': 'application/octet-stream', [VERSION_HEADER]: box.version });
     }
     const expected = request.headers.get(VERSION_HEADER);
@@ -130,6 +129,7 @@ export class Box {
     // Random, not counted: a box that is deleted and made again must never match an old version.
     const version = crypto.randomUUID();
     this.storage.kv.put('box', { version, bytes });
+    await this.used();
     return answer(current ? 200 : 201, null, { [VERSION_HEADER]: version });
   }
 }

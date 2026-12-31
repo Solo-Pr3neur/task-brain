@@ -3,6 +3,7 @@
   "name": "shijin-box-local",
   "main": "worker.js",
   "compatibility_date": "2026-12-01",
+  "send_metrics": false,
   "workers_dev": false,
   "preview_urls": false,
   // Cloudflare's request logs hold the address and URL of every request, so they stay off.
@@ -11,8 +12,9 @@
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Box"] }],
   "vars": {
     "ALLOWED_ORIGINS": "http://localhost:8000",
-    // "eu" keeps boxes in the EU. It must be right before the first real box: changing it later hides every box.
-    "BOX_JURISDICTION": "eu"
+    // "none" only because Cloudflare's local runtime can't do "eu". Online it must be "eu" from the first box on:
+    // changing it later hides every box.
+    "BOX_JURISDICTION": "none"
   },
   "ratelimits": [
     { "name": "LIMIT_ADDRESS", "namespace_id": "1001", "simple": { "limit": 300, "period": 60 } },
