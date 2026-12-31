@@ -1604,7 +1604,20 @@ body.dashboard-active .sync-panel { flex: 0 0 auto; max-height: 60vh; max-height
 .sync-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .copy-box { margin-top: 10px; font-size: 13px; }
 .copy-box p { margin-bottom: 8px; max-width: 75ch; }
-.sync-panel h3:not(:first-child) { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); }
+.sync-panel h3 ~ h3, .box-panel:not([hidden]) + h3 { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); }
+/* Encrypted sync (js/box-ui.js) */
+.box-panel .sync-msg { margin: 0 0 8px; min-height: 0; }
+/* Normal text with a red strip: red text this small is too hard to read. */
+.box-panel .sync-msg.err { color: var(--txt); border-left: 3px solid var(--accent); padding-left: 10px; }
+.box-panel .sync-msg:empty { display: none; }
+.box-code { font: 600 17px/1.6 var(--nums); letter-spacing: .04em; user-select: all; overflow-wrap: anywhere; }
+.box-form label { display: block; font-size: 12px; color: var(--txt2); margin-bottom: 4px; }
+.box-form input {
+  width: 100%; max-width: 420px; font: 16px var(--nums); padding: 8px 10px; background: var(--bg);
+  border: 0.5px solid var(--border-md); border-radius: var(--radius); color: var(--txt);
+}
+.box-note { border-left: 3px solid var(--accent); padding-left: 10px; margin-bottom: 12px; }
+#box-undo .sync-actions { margin-top: 10px; }
 .sync-msg { font-size: 12px; color: var(--txt2); margin-top: 8px; min-height: 1.2em; }
 .sync-msg.err { color: var(--accent); }
 .sync-msg.ok { color: #1D9E75; }

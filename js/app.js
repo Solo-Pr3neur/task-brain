@@ -36,6 +36,8 @@ import * as develop from './develop.js';
 import { applyTheme, cycleTheme } from './theme.js';
 import * as copy from './copy.js';
 import * as notes from './notes.js';
+import { bootBox } from './box-sync.js';
+import * as boxUi from './box-ui.js';
 
 deps.save = save;
 deps.render = render;
@@ -65,7 +67,7 @@ window.onTaskDoneMaybeLearn = onTaskDoneMaybeLearn;
 window.renderSomedayPanel = renderSomedayPanel;
 
 // Everything markup can ask for (data-click="name" and friends, see actions.js).
-registerActions(plan, year, dashboard, agentUi, defer, outcome, develop, copy, notes, {
+registerActions(plan, year, dashboard, agentUi, defer, outcome, develop, copy, notes, boxUi, {
   openData: () => { toggleSyncPanel(true); document.getElementById('sync-panel')?.scrollIntoView({ block: 'start' }); },
   cycleTheme, needsToggle, needsEdit, openDelegatedPanel, setBoardView, planRecovery, skipRecovery,
   switchPhase,
@@ -120,10 +122,11 @@ dojo.loadCachedDojoProgress();
 agentUi.startAgentResultsTicker();
 switchPhase('plan');
 refreshSyncForm();
+boxUi.initBoxUi();
 initBugReport();
 
 // Pull remote BEFORE learn-block seeding / auto-push, so phone and desktop share one source of truth.
-bootSync().finally(() => {
+Promise.allSettled([bootSync(), bootBox()]).then(() => {
   (appState.skills || []).filter(s => s.quadrant === 'schedule').forEach(ensureWeeklyLearnBlock);
   const reflection = develop.ensureReflectionTask();
   // Each open training gets this week's Learn blocks (dojo/orders.json follows after the save).
