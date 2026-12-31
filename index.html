@@ -9,7 +9,7 @@
   <title>Day Planner</title>
   <!-- Before the first paint, so a picked theme doesn't flash (js/theme.js). -->
   <script>try { const t = localStorage.getItem('tb-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}</script>
-  <link rel="stylesheet" href="styles.css?v=20261231b" />
+  <link rel="stylesheet" href="styles.css?v=20261231c" />
 </head>
 <body class="plan-active">
 <div id="app">
@@ -48,31 +48,30 @@
   <!-- Organize (phase id "plan" is the old name, kept for links and saved state) -->
   <div id="phase-plan" class="phase active">
     <div class="input-area">
-      <div class="organize-toolbar">
-        <div class="import-week-pick" role="group" aria-label="Week the import goes to">
-          <button type="button" class="btn" data-click="importWeekStep" data-args='[-1]' aria-label="Week before">‹</button>
-          <span id="import-week" aria-live="polite"></span>
-          <button type="button" class="btn" data-click="importWeekStep" data-args='[1]' aria-label="Week after">›</button>
-        </div>
-        <div class="organize-actions">
-          <button class="btn" data-click="toggleBulk">Bulk add</button>
-          <label class="btn file-btn">
-            Import plan
-            <input type="file" id="week-plan-file" accept=".json,.csv,.xlsx,.xls" hidden data-change="importWeeklyPlanFile" data-change-args='["$el"]' />
-          </label>
-          <button class="btn" data-click="exportWeekReview" title="Markdown review of the week before the one shown: done, slipped, still open. Add it to the planning conversation.">Export review</button>
-        </div>
-      </div>
       <div class="input-row add-row">
-        <input type="text" id="single-input" placeholder="Add a task" aria-label="New task" data-keydown="addSingleOnEnter" data-keydown-args='["$event"]' />
+        <input type="text" id="single-input" placeholder="Add a task, or paste a list" aria-label="New task" data-keydown="addSingleOnEnter" data-keydown-args='["$event"]' data-paste="addPaste" data-paste-args='["$event"]' />
         <button class="btn primary" data-click="addSingle">Add</button>
+        <button type="button" class="btn more-btn" popovertarget="more-menu" aria-label="More: several tasks, import, export">⋯</button>
       </div>
-      <div id="bulk-area" style="display:none;">
-        <p class="bulk-hint">One task per line.</p>
-        <textarea id="bulk-input" placeholder="Fix login bug&#10;Update README&#10;Write tests for auth module"></textarea>
-        <div style="margin-top:6px;display:flex;gap:6px;">
-          <button class="btn primary" data-click="importBulk">Add tasks</button>
-          <button class="btn" data-click="toggleBulk">Cancel</button>
+      <div id="more-menu" class="more-menu" popover aria-label="More ways to add">
+        <button type="button" class="menu-item" data-click="openBulk"><strong>Add several tasks</strong><span>One per line</span></button>
+        <div class="menu-group">
+          <button type="button" class="menu-item" data-click="pickPlanFile"><strong>Import a week plan</strong><span>CSV, Excel or JSON, into:</span></button>
+          <input type="file" id="week-plan-file" accept=".json,.csv,.xlsx,.xls" hidden data-change="importWeeklyPlanFile" data-change-args='["$el"]' />
+          <div class="import-week-pick" role="group" aria-label="Week the import goes to">
+            <button type="button" class="btn" data-click="importWeekStep" data-args='[-1]' aria-label="Week before">‹</button>
+            <span id="import-week" aria-live="polite"></span>
+            <button type="button" class="btn" data-click="importWeekStep" data-args='[1]' aria-label="Week after">›</button>
+          </div>
+        </div>
+        <button type="button" class="menu-item" data-click="exportWeekReview"><strong>Export the review</strong><span id="export-week">Done, slipped and still open</span></button>
+      </div>
+      <div id="bulk-area" hidden>
+        <label class="bulk-hint" for="bulk-input">One task per line.</label>
+        <textarea id="bulk-input" data-input="bulkCount" placeholder="Fix login bug&#10;Update README&#10;Write tests for auth module"></textarea>
+        <div class="bulk-actions">
+          <button class="btn primary" id="bulk-add" data-click="importBulk">Add tasks</button>
+          <button class="btn" data-click="closeBulk">Cancel</button>
         </div>
       </div>
       <p class="bulk-hint" id="week-plan-msg" tabindex="-1"></p>
@@ -232,6 +231,16 @@
     <p class="mobile-only-note">Recurring events and the year setup are edited on a computer.</p>
   </div>
 
+  <!-- Add a task from any tab without leaving it (Organize has its own field). -->
+  <button type="button" id="quick-add-btn" class="quick-add-btn" popovertarget="quick-add" aria-label="Add a task">+</button>
+  <div id="quick-add" class="quick-add" popover aria-label="Add a task">
+    <div class="input-row add-row">
+      <input type="text" id="quick-input" placeholder="Add a task" aria-label="New task" autofocus data-keydown="quickAddOnEnter" data-keydown-args='["$event"]' />
+      <button type="button" class="btn primary" data-click="quickAdd">Add</button>
+    </div>
+    <p class="quick-msg" id="quick-msg" role="status"></p>
+  </div>
+
   <footer class="app-footer">
     <span id="sync-status" class="sync-status" aria-live="polite"></span>
     <button type="button" id="theme-toggle" class="report-bug theme-toggle" data-click="cycleTheme" title="Auto follows the device">Theme: auto</button>
@@ -241,6 +250,6 @@
 </div>
 
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
-<script type="module" src="js/app.js?v=20261231b"></script>
+<script type="module" src="js/app.js?v=20261231c"></script>
 </body>
 </html>
