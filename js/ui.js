@@ -58,7 +58,7 @@ export function clearAll() {
   state.groups = [];
   state.groupCounter = 0;
   state.schedule = [];
-  state.planWizardIndex = 0;
+  state.planPickId = null;
   state.planWizardStep = 'size';
   deps.save();
   render();

@@ -1,5 +1,6 @@
 import { state } from './state.js';
 import { getPersistPayload, applyPersistPayload } from './storage.js';
+import { renderWhenIdle } from './idle-render.js';
 import { deps } from './deps.js';
 import { mergePayloads, isDirty, setDirty } from './merge.js';
 
@@ -18,7 +19,7 @@ export function lsDel(k) { try { localStorage.removeItem(k); } catch (e) {} }
 // previews, localhost) uses the staging copy, so a test can never write real data.
 export const PRODUCTION_DATA_REPO = 'task-brain-data';
 export const STAGING_DATA_REPO = 'task-brain-data-staging';
-export const PRODUCTION_HOSTS = ['shijin.anastasov.eu', 'rumi-shamz.github.io'];
+export const PRODUCTION_HOSTS = ['shijin.anastasov.eu'];
 export const PUBLIC_APP_REPO = 'task-brain';
 export function isProductionHost(host = typeof location !== 'undefined' ? location.hostname : '') {
   return PRODUCTION_HOSTS.includes(String(host || '').toLowerCase());
@@ -158,9 +159,11 @@ function applyPayloadAndRender(payload) {
   applyPersistPayload(payload);
   try { localStorage.setItem('dayplanner_v3', JSON.stringify(getPersistPayload())); } catch (e) {}
   state.lastSyncAt = payload.updatedAt || new Date().toISOString();
-  try { if (typeof deps.render === 'function') deps.render(); } catch (e) { console.warn('render after pull', e); }
-  try { if (typeof deps.renderDashboard === 'function') deps.renderDashboard(); } catch (e) { console.warn('dashboard after pull', e); }
-  try { if (typeof deps.renderYear === 'function') deps.renderYear(); } catch (e) { console.warn('year after pull', e); }
+  renderWhenIdle('pull', () => {
+    try { if (typeof deps.render === 'function') deps.render(); } catch (e) { console.warn('render after pull', e); }
+    try { if (typeof deps.renderDashboard === 'function') deps.renderDashboard(); } catch (e) { console.warn('dashboard after pull', e); }
+    try { if (typeof deps.renderYear === 'function') deps.renderYear(); } catch (e) { console.warn('year after pull', e); }
+  });
 }
 
 /** GET data.json → { sha, payload }. sha is null when the file does not exist yet. */

@@ -39,7 +39,6 @@ jobs:
   extract:
     runs-on: ubuntu-latest
     env:
-      DATA_REPO: Rumi-Shamz/task-brain-data
       WEEK_INPUT: ${{ inputs.week }}
       TRANSCRIPT_PATH_INPUT: ${{ inputs.transcript_path }}
       TRANSCRIPT_TEXT: ${{ inputs.transcript }}
@@ -64,6 +63,8 @@ jobs:
       - name: Fetch private data repo
         env:
           DATA_REPO_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+          # A secret, not a variable: this repo is public and so are its run logs.
+          DATA_REPO_OWNER: ${{ secrets.DATA_REPO_OWNER }}
         run: |
           set -euo pipefail
           # Fail now, before a paid model call, if the results could not be pushed afterwards.
@@ -73,7 +74,10 @@ jobs:
           if [ -z "${DATA_REPO_TOKEN:-}" ]; then
             echo "DATA_REPO_TOKEN secret missing — running without data.json"; mkdir -p /tmp/data-repo; exit 0
           fi
-          git clone --depth 1 "https://x-access-token:${DATA_REPO_TOKEN}@github.com/${DATA_REPO}.git" /tmp/data-repo
+          if [ -z "${DATA_REPO_OWNER:-}" ]; then
+            echo "Set the repository secret DATA_REPO_OWNER to the account that holds task-brain-data"; exit 1
+          fi
+          git clone --depth 1 "https://x-access-token:${DATA_REPO_TOKEN}@github.com/${DATA_REPO_OWNER}/task-brain-data.git" /tmp/data-repo
 
       - name: Pick transcript
         run: |

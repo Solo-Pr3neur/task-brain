@@ -3,7 +3,7 @@ import { state, esc, formatYmd, dayLabel } from './state.js';
 import { domainLabel, normalizeDomainId, domainDotHTML } from './domains.js';
 import { ensureProjectsMigrated, projectsInDomain } from './projects.js';
 import { ensureGroups, listGroups } from './groups.js';
-import { DAY_INTERVALS, intervalForTask, placeInInterval, upcomingWorkDates } from './blocks.js';
+import { DAY_INTERVALS, intervalForTask, placeInInterval, placementUnchanged, upcomingWorkDates } from './blocks.js';
 import { parentTaskLabel, planPatch } from './plan.js';
 import { act, actOn } from './actions.js';
 import { comboHTML } from './plan-combo.js';
@@ -87,6 +87,8 @@ export function commitSchedule(t) {
   const ymd = document.getElementById('plan-ymd')?.value || '';
   const interval = document.getElementById('plan-interval')?.value || '';
   if (!ymd || !interval) return;
+  // Same day and window as before: keep the exact time instead of moving it to the first free minute.
+  if (placementUnchanged(t, ymd, interval)) return;
   placeInInterval(t, ymd, interval);
 }
 

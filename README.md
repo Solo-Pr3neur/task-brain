@@ -2,15 +2,15 @@
 
 Beta. Hosted day planner for use across devices. This month is for living with the current app and finding problems. The items under Planned are in scope after that, target end of November 2026.
 
-Vanilla HTML/CSS/JS on GitHub Pages. No build step. Open https://shijin.anastasov.eu/ on each device (the old https://rumi-shamz.github.io/task-brain/ address redirects there). Do not clone this repo to use the app, and do not put it on your GitHub account.
+Vanilla HTML/CSS/JS on GitHub Pages. No build step. Open https://shijin.anastasov.eu/ on each device. Do not clone this repo to use the app, and do not put it on your GitHub account.
 
 Your data lives in a **private GitHub repo you create**. The app reads and writes `data.json` there with a fine-grained PAT. The token stays in the browser on that device.
 
 ## What it does
 
-- **Organize** — add tasks (one or bulk) and sort them one card at a time. The card asks the main questions first (size, importance: Leverage / Neutral / Overhead, domain, project, day and time, who does it); length, blocking, parent task, note and subtasks, activity, batch and energy sit under **More details**. Answers that are already set, for example from an imported plan, show in green. Merge duplicate projects.
+- **Organize** — add tasks (one or bulk) and sort them one card at a time. The card asks the main questions first (size, importance: Leverage / Neutral / Overhead, domain, project, day and time, who does it); length, blocking, parent task, note and subtasks, activity, batch and energy sit under **More details**. Answers that are already set, for example from an imported plan, show in green. The other tasks still to sort are cards below; a sorted task leaves this tab for Act and Plan. **Backlog** holds every parked task by domain: click one to edit it, or give it a day. Merge duplicate projects.
 - **Import** — weekly plan from `.json`, `.csv`, or `.xlsx`. Bad rows are reported. Schema: `schema/plan.schema.json`.
-- **Act** — a **Now** strip on top (what is on now, the next items, and whether you are in the work week or the rest, and when that switches), then the day calendar (click to edit, drag to move, resize the bottom edge, **⇥** beside the done box to defer a task to a day next week, +1 week / month / 3 months, a date, or the backlog; the weekly review lists deferred tasks apart from slipped ones), domain board, inbox, **Backlog** (every parked task by domain, with Schedule; items due for review first: delegate, next action, delete, or push the review). The strip refreshes every minute while the app is open (no push notifications). **Needs you** collects what waits on a decision: slipped tasks, backlog items due for review, and assistant work that finished or failed, each with its choices. **Delegated** lists tasks handed to a person or to the assistant. **Waits on** (in the edit sheet) locks a task until another is done: 🔒 on the board, left out of next up. Checking off a bigger task (size Mid/Complex, in a project, or something waits on it) asks for the outcome (result + note) and follow-ups, which wait on it; small tasks stay one click. The weekly review shows outcomes and what each task unlocked.
+- **Act** — a **Now** strip on top (what is on now, the next items, and whether you are in the work week or the rest, and when that switches), then the day calendar (click to edit, drag to move, resize the bottom edge, **⇥** beside the done box to defer a task to a day next week, +1 week / month / 3 months, a date, or the backlog; the weekly review lists deferred tasks apart from slipped ones), domain board (**+ N later** opens the tasks dated after this week), inbox. The strip refreshes every minute while the app is open (no push notifications). **Needs you** collects what waits on a decision: slipped tasks, backlog items due for review, and assistant work that finished or failed, each with its choices; click an item to read its note and dates in place. **Delegated** lists tasks handed to a person or to the assistant; the assistant can be switched between Claude and Local for the next run. **Waits on** (in the edit sheet) locks a task until another is done: 🔒 on the board, left out of next up. Checking off a bigger task (size Mid/Complex, in a project, or something waits on it) asks for the outcome (result + note) and follow-ups, which wait on it; small tasks stay one click. The weekly review shows outcomes and what each task unlocked.
 - **Who does it** — each task is for me, someone else (with a name), or the assistant. For the assistant, the note is the brief: pick **Claude** or **Local** (Ollama) and whether it may see your open plan. Results show in **Delegated**: accept (done, result kept in the note), run again with feedback, or take back.
 - **Errands** (on Act) — briefs the assistant runs on a schedule (weekly on chosen days, or monthly, at a time), each with its own results: mark seen, make a task from one, run now, pause.
 - **Develop** — a diagnostic: what creates friction (slips, repeat deferrals, failed or partial outcomes, draining work, tasks that took longer: timed, or rated Shorter / As planned / Longer when checked off) plus a weekly reflection. You write hypotheses with the evidence, look at each through Capability / Opportunity / Motivation, and pick a response (change the setup, clarify, take on less, delegate, add recovery, ask for help, train, or keep an eye on it). A check date later asks whether it helped. Training (only for capability gaps, at most 3 at once) adds weekly Learn tasks within an hours-per-week budget per track and is sent to Dojo as `dojo/orders.json` in the data repo; Dojo's `dojo/progress.json` shows up next to it. Design: `docs/work/2026-12-12-develop-diagnostic.md`.
@@ -61,12 +61,13 @@ The app cannot run agents: it is a static page, and no keys go in the browser. A
 Set up, on the desktop, from the checkout the service should run from (needs `node`, `gh auth login`, and `claude` signed in):
 
 ```bash
-scripts/agent-runner/install.sh                 # timer + ~/.config/task-brain-agent/env (models, limits)
+TB_DATA_OWNER="$(gh api user --jq .login)" scripts/agent-runner/install.sh   # first install: your account owns the data repo
+scripts/agent-runner/install.sh                 # update: keeps ~/.config/task-brain-agent/env (data repo, models, limits)
 node scripts/agent_runner.mjs --dry-run         # what is due now
 node scripts/agent_runner.mjs --status          # runner state and recent runs
 journalctl --user -u task-brain-agent -f        # logs
 scripts/agent-runner/install.sh --remove        # stop it
-scripts/agent-runner/install.sh --staging       # second timer for task-brain-data-staging (own settings and clone)
+TB_DATA_OWNER="$(gh api user --jq .login)" scripts/agent-runner/install.sh --staging   # second timer for task-brain-data-staging (own settings and clone)
 ```
 
 Staging and production each get their own runner, so assistant work tried on staging runs against the staging data. Both use the same Claude plan, so staging tests count towards its limits.
@@ -79,7 +80,7 @@ Replace `2026-W42` below with the ISO week you are planning (an example, not the
 2. After the session: `node scripts/extract_week.mjs transcript.txt --data data.json --week 2026-W42` writes a validated `week-2026-W42.json`. Import it on **Organize**.
 3. **Import accuracy** on Organize counts tasks corrected or deleted by hand after each import. v2 is done at 0 for three weeks in a row.
 
-The **Extract week plan** GitHub Action does the same in the cloud, but only for the repository's owner: it is wired to `Rumi-Shamz/task-brain-data` (read `transcripts/week-<week>.txt` and `data.json`, commit results to `weeks/`) and needs the `DATA_REPO_TOKEN` and `ANTHROPIC_API_KEY` secrets on this repo. It does not work against a different data repository; anyone else should run the script locally as above.
+The **Extract week plan** GitHub Action does the same in the cloud, but only for the repository's owner: it uses `task-brain-data` under the account named by the `DATA_REPO_OWNER` secret (read `transcripts/week-<week>.txt` and `data.json`, commit results to `weeks/`) and needs the `DATA_REPO_OWNER`, `DATA_REPO_TOKEN` and `ANTHROPIC_API_KEY` secrets on this repo. It does not work against a different data repository; anyone else should run the script locally as above.
 
 Model: `ANTHROPIC_API_KEY` (default `claude-opus-5-5`), or a local model with `LLM_PROVIDER=ollama LLM_MODEL=qwen2.5:7b`. Compare models with `node scripts/eval_extract.mjs --cases <dir>` (a case is `transcript.txt` + a hand-corrected `expected.json`; keep real cases in the private repo).
 

@@ -3,6 +3,8 @@
 #   scripts/agent-runner/install.sh                      install or update, start the timer (real data)
 #   scripts/agent-runner/install.sh --staging            a second timer for task-brain-data-staging
 #   scripts/agent-runner/install.sh [--staging] --remove stop and remove that timer (keeps the clone and runs)
+# TB_DATA_OWNER=<account> names the owner of the data repo. It is needed on the first install; later
+# it moves an install to another owner (settings file and clone). Without it the current one is kept.
 # The service runs scripts/agent_runner.mjs from THIS checkout, so keep it where it is
 # (re-run the installer from a new checkout to point the service there).
 set -euo pipefail
@@ -12,11 +14,11 @@ units="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
 
 # Production and staging are separate instances: own unit, settings, clone and run folders.
 name=task-brain-agent
-data_repo=Rumi-Shamz/task-brain-data
+repo_name=task-brain-data
 remove=0
 for arg in "$@"; do
   case "$arg" in
-    --staging) name=task-brain-agent-staging; data_repo=Rumi-Shamz/task-brain-data-staging ;;
+    --staging) name=task-brain-agent-staging; repo_name=task-brain-data-staging ;;
     --remove) remove=1 ;;
     *) echo "unknown option: $arg"; exit 1 ;;
   esac
@@ -31,6 +33,15 @@ if [ "$remove" = 1 ]; then
   echo "Removed $name. Settings in $conf_dir and runs in $agent_home are kept."
   exit 0
 fi
+
+data_repo=""
+[ -f "$conf_dir/env" ] && data_repo="$(sed -n 's/^TB_DATA_REPO=//p' "$conf_dir/env" | tail -n 1)"
+if [ -n "${TB_DATA_OWNER:-}" ]; then
+  [[ "$TB_DATA_OWNER" =~ ^[A-Za-z0-9-]+$ ]] || { echo "TB_DATA_OWNER is not a GitHub account name"; exit 1; }
+  [ -n "$data_repo" ] && repo_name="${data_repo#*/}"
+  data_repo="$TB_DATA_OWNER/$repo_name"
+fi
+[ -n "$data_repo" ] || { echo "Set TB_DATA_OWNER to the GitHub account that holds $repo_name, then run this again"; exit 1; }
 
 node_bin="$(command -v node || true)"
 # fnm/nvm shells put node on a per-shell temp path; prefer a path that survives reboots.
@@ -58,11 +69,26 @@ TB_MAX_RUNS=3
 TB_TIMEOUT_MIN=20
 CONF
   echo "Wrote $conf_dir/env"
+elif [ -n "${TB_DATA_OWNER:-}" ]; then
+  if grep -q '^TB_DATA_REPO=' "$conf_dir/env"; then
+    sed -i "s#^TB_DATA_REPO=.*#TB_DATA_REPO=$data_repo#" "$conf_dir/env"
+  else
+    printf 'TB_DATA_REPO=%s\n' "$data_repo" >> "$conf_dir/env"
+  fi
+  echo "Updated TB_DATA_REPO in $conf_dir/env"
+fi
+
+# The clone keeps the address it was made with: move it along, keeping ssh or https.
+home_set="$(sed -n 's/^TB_AGENT_HOME=//p' "$conf_dir/env" | tail -n 1)"
+clone="${home_set:-$agent_home}/data-repo"
+if [ -n "${TB_DATA_OWNER:-}" ] && [ -d "$clone/.git" ]; then
+  url="$(git -C "$clone" remote get-url origin)"
+  git -C "$clone" remote set-url origin "$(printf '%s' "$url" | sed -E "s#(github\.com[:/])[^/]+/#\1$TB_DATA_OWNER/#")"
 fi
 
 cat > "$units/$name.service" <<UNIT
 [Unit]
-Description=task-brain assistant runner, $data_repo (one tick)
+Description=$name: assistant runner (one tick)
 After=network-online.target
 
 [Service]
@@ -77,7 +103,7 @@ UNIT
 
 cat > "$units/$name.timer" <<UNIT
 [Unit]
-Description=Run the task-brain assistant every 5 minutes ($data_repo)
+Description=$name: run the assistant every 5 minutes
 
 [Timer]
 OnBootSec=2min
@@ -93,7 +119,7 @@ systemctl --user enable --now "$name.timer"
 if [ "$(loginctl show-user "$USER" -p Linger --value 2>/dev/null)" != "yes" ]; then
   echo "Tip: 'loginctl enable-linger $USER' keeps the timer running while you are logged out."
 fi
-echo "Installed $name for $data_repo. Runner code: $repo"
+echo "Installed $name (data repo: see $conf_dir/env). Runner code: $repo"
 echo "  status:  systemctl --user list-timers $name.timer"
 echo "  logs:    journalctl --user -u $name -f"
 echo "  now:     systemctl --user start $name"

@@ -17,7 +17,7 @@
  *                                              tick resets the clone and drops them)
  *
  * Settings (environment, or ~/.config/task-brain-agent/env for the service):
- *   TB_DATA_REPO      owner/repo of the private data repo   (Rumi-Shamz/task-brain-data)
+ *   TB_DATA_REPO      owner/repo of the private data repo   (required)
  *   TB_AGENT_HOME     clone, run folders and lock           (~/.local/share/task-brain-agent)
  *   TB_CLAUDE_MODEL   model alias for Claude Code           (sonnet: easier on plan limits than opus)
  *   TB_CLAUDE_BIN     path to the claude CLI                (claude)
@@ -44,7 +44,7 @@ const MAX_OUTPUT = 30000;
 export function config(env = process.env) {
   const home = env.TB_AGENT_HOME || path.join(os.homedir(), '.local/share/task-brain-agent');
   return {
-    dataRepo: env.TB_DATA_REPO || 'Rumi-Shamz/task-brain-data',
+    dataRepo: env.TB_DATA_REPO || '',
     home,
     repoDir: path.join(home, 'data-repo'),
     runsDir: path.join(home, 'runs'),
@@ -286,6 +286,9 @@ async function main() {
   const args = new Set(process.argv.slice(2));
   const cfg = config();
   if (args.has('--status')) { status(cfg); return; }
+  if (!/^[^/\s]+\/[^/\s]+$/.test(cfg.dataRepo)) {
+    throw new Error('TB_DATA_REPO is not set to owner/repo. Put TB_DATA_REPO=<owner>/task-brain-data in ~/.config/task-brain-agent/env');
+  }
   const release = acquireLock(cfg);
   if (!release) { log('another tick is still running'); return; }
   try {

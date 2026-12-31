@@ -77,7 +77,7 @@ export function somedayDefer(id) {
   renderSomedayPanel();
 }
 
-/** Backlog: every parked task, by domain. Items due for review also show in Act → Needs you. */
+/** Organize → Backlog: every parked task, by domain. Items due for review also show in Act → Needs you. */
 export function renderSomedayPanel(el) {
   const root = el || document.getElementById('someday-panel');
   if (!root) return;
@@ -94,10 +94,12 @@ export function renderSomedayPanel(el) {
     .map(([id, label]) => `<div class="backlog-group" style="${domainStyleVar(id)}">
       <div class="backlog-domain"><span class="project-dot"></span>${esc(label)} <span class="domain-count">${byDomain.get(id).length}</span></div>
       ${byDomain.get(id).map(t => `<div class="backlog-row">
-        <span class="backlog-name">${esc(t.name)}</span>
-        <span class="someday-meta">${dueIds.has(t.id) ? 'review now' : `review ${esc(t.reviewAt || '—')}`}</span>
+        <button type="button" class="backlog-open" ${act('planStartEdit', t.id)}>
+          <span class="backlog-name">${esc(t.name)}</span>
+          <span class="someday-meta">${dueIds.has(t.id) ? 'review now' : `review ${esc(t.reviewAt || '—')}`}</span>
+        </button>
         <button type="button" class="btn" ${act('openDeferMenu', t.id, '$event')}>Schedule</button>
-        <button type="button" class="btn" ${act('somedayDelete', t.id)} title="Delete" aria-label="Delete">✕</button>
+        <button type="button" class="btn" ${act('somedayDelete', t.id)} title="Delete" aria-label="Delete ${esc(t.name)}">✕</button>
       </div>`).join('')}
     </div>`).join('');
   const summary = document.getElementById('someday-summary');

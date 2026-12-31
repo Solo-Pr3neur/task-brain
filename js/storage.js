@@ -65,7 +65,6 @@ export function applyPersistPayload(d) {
   state.tasks = (d.tasks || []).map(normalizeTask);
   state.groups = normalizeGroups(d.groups);
   state.groupCounter = d.groupCounter || 0;
-  state.planWizardIndex = d.planWizardIndex || 0;
   state.schedule = d.schedule || [];
   state.yearRhythm = normalizeRhythm(d.yearRhythm);
   state.yearHourLogs = normalizeHourLogs(
