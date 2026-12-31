@@ -307,3 +307,15 @@ test('samePlan sees content, not order or save time', () => {
   assert.ok(!samePlan(p, { ...p, tasks: [{ id: 'a', name: 'A2' }, { id: 'b', name: 'B' }] }));
   assert.ok(!samePlan(p, { ...p, domainColors: { x: 1 } }));
 });
+
+test('a plan saved by an older version is upgraded before it is merged', async () => {
+  const code = await pair();
+  const { key } = await keysFromCode(code);
+  const old = { ...structuredClone(getPersistPayload()), version: 20 };
+  old.yearRhythm.dayBlocks = [];
+  const box = [...net.objects.values()].map(o => o.data).find(d => d.get('box'));
+  box.set('box', { ...box.get('box'), bytes: await sealPlan(key, 9, old) });
+  await S.boxSync();
+  assert.equal(S.box.phase, 'ready');
+  assert.deepEqual(state.yearRhythm.dayBlocks.map(b => b.name), ['Deep work', 'Training']);
+});

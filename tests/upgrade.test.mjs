@@ -57,7 +57,7 @@ test('existing plans keep their domains, names, order, colors and projects', () 
   assert.equal(getProject('dorst').name, 'Dorst');
   assert.equal(state.tasks[0].projectId, 'dorst');
   const p = clone(getPersistPayload());
-  assert.equal(p.version, 20);
+  assert.equal(p.version, 21);
   assert.equal(upgradePayload(p), p, 'a second upgrade does nothing');
   applyPersistPayload(p);
   assert.deepEqual(labels(), ['ALFA', 'Swing Society', 'Swing & Shuffle', 'Dorst', 'Dev', 'Personal']);

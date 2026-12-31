@@ -9,6 +9,7 @@ import { getPersistPayload } from './storage.js';
 import { mergePayloads, samePlan, setDirty, TOMBSTONE_DAYS } from './merge.js';
 import { showPayload, lsGet, lsDel, refreshSyncStatus } from './sync.js';
 import { rememberBefore } from './copy.js';
+import { upgradePayload } from './upgrade.js';
 import { supported, newCode, readCode, keysFromCode, sealPlan, openPlan, markOf, compareMarks } from './box-crypto.js';
 
 const LS_CODE = 'tb-box-code';
@@ -151,8 +152,10 @@ async function round(choice) {
       if (await putBox(k, got.version, (m?.rev || 0) + 1, getPersistPayload())) return set('ready');
       continue;
     }
-    const { rev, plan } = opened;
-    if (Number(plan.version) > getPersistPayload().version) return set('update');
+    const { rev } = opened;
+    if (Number(opened.plan.version) > getPersistPayload().version) return set('update');
+    // Before merging: a merge takes the newest version number, so an older plan would never be upgraded after it.
+    const plan = upgradePayload(opened.plan);
     if (awayTooLong(m) && !choice) return set('away');
 
     const received = await markOf(got.file, rev);

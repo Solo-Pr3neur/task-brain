@@ -20,7 +20,7 @@ test('older data loads without notes; notes round-trip and merge between devices
   const n = notes.addNote('  First thought  ');
   assert.equal(notes.addNote('   '), null);
   const here = clone(getPersistPayload());
-  assert.equal(here.version, 20);
+  assert.equal(here.version, 21);
   assert.equal(here.notes[0].text, 'First thought');
   assert.ok(here.notes[0].updatedAt);
   const there = clone(here);

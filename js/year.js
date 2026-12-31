@@ -1,5 +1,5 @@
 import {
-  state, YEAR_DAYS, DEEP_REST_DAYS, seedYearRhythm, normalizeRhythm, normalizeHourLogs,
+  state, YEAR_DAYS, DEEP_REST_DAYS, seedYearRhythm, emptyYearRhythm, normalizeRhythm, normalizeHourLogs,
   rhythmWithHours, paintYear, dateForDay, mondayOfWeek, clampDay, dayIndexToday, formatYmd,
   parseYmd, addDaysLocal, mondayOnOrBefore, defaultWorkSchedule, workWindowFromMonth, seasonSpec,
   workWindowRuleText, statsBuckets, formatHHMM, esc, pad2,
@@ -8,10 +8,11 @@ import { deps } from './deps.js';
 import { cycleDayIndex, mondayOfYmd, blocksOnDate } from './blocks.js';
 import { domainStyleVar } from './domains.js';
 import { renderYearHourEdit, yearHourDragEnd } from './year-hours.js';
-import { renderProtocolEditor, renderYearScheduleControls } from './year-settings.js';
+import { EXAMPLE_YEAR, renderProtocolEditor, renderYearScheduleControls } from './year-settings.js';
 import { renderYearWeek, yearPeriod } from './year-week.js';
 import { stepPeriod } from './year-period.js';
 import { act } from './actions.js';
+import { isoWeek } from '../scripts/lib/week.mjs';
 
 export {
   renderYearScheduleControls, resetWorkScheduleDefaults, toggleSeasonMonth, renderProtocolEditor,
@@ -31,7 +32,19 @@ export function setYearAnchor(value) {
   deps.renderYear();
 }
 
-export function resetYearSeed() { state.yearRhythm = seedYearRhythm(state.yearRhythm.yearStartMonday);
+const hasPlannedRest = () => state.yearRhythm.plannedRest !== false;
+
+/** The example year: rest planned first. Its dates can be moved in the year setup; it can be taken out again. */
+export function setPlannedRest(on) {
+  state.yearRhythm.plannedRest = !!on;
+  deps.save();
+  deps.renderYear();
+}
+
+/** Back to the starting dates and work week. Recurring events and containers stay. */
+export function resetYearSeed() {
+  const { yearStartMonday, dayBlocks } = state.yearRhythm;
+  state.yearRhythm = { ...(hasPlannedRest() ? seedYearRhythm(yearStartMonday) : emptyYearRhythm(yearStartMonday)), dayBlocks };
   state.yearHourLogs = [];
   deps.save();
   deps.renderYear(); }
@@ -40,7 +53,9 @@ export function importYearJson() {
   const msg = document.getElementById('year-import-msg');
   try {
     const raw = JSON.parse(document.getElementById('year-json-input').value);
+    const blocks = state.yearRhythm.dayBlocks;
     state.yearRhythm = normalizeRhythm(raw);
+    if (!Array.isArray(raw.dayBlocks)) state.yearRhythm.dayBlocks = blocks;
     if (!Array.isArray(raw.cycles) || raw.cycles.length !== 4) throw new Error('Need 4 cycles');
     if (!Array.isArray(raw.vacations) || raw.vacations.length !== 4) throw new Error('Need 4 vacations');
     state.yearHourLogs = normalizeHourLogs(raw.hourLogs);
@@ -162,6 +177,14 @@ export function pickYearWeek(value) {
   const focusDate = parseYmd(focus);
   if (idx == null || !focusDate) return;
   const cycleStart = addDaysLocal(focusDate, -idx);
+  if (!hasPlannedRest()) {
+    // Calendar weeks: week 1 is the one that holds 4 January.
+    const year = Number(isoWeek(focusDate).slice(0, 4));
+    focusYearDate(formatYmd(addDaysLocal(mondayOnOrBefore(new Date(year, 0, 4)), (Math.max(1, n) - 1) * 7)));
+    state.yearCalendarView = 'week';
+    deps.renderYear();
+    return;
+  }
   const origin = firstWorkWeekMonday();
   const target = origin + (Math.max(1, n) - 1) * 7;
   focusYearDate(formatYmd(addDaysLocal(cycleStart, target)));
@@ -212,6 +235,23 @@ window.addEventListener('mouseup', () => {
   if (state.yearHourDrag) yearHourDragEnd();
 });
 
+const LS_NO_EXAMPLE = 'tb-no-example-year';
+export function hideExampleYear() {
+  try { localStorage.setItem(LS_NO_EXAMPLE, '1'); } catch (e) { /* asks again next time */ }
+  renderExampleOffer();
+}
+/** One line above the calendar while the year is empty. The year setup keeps the same choice. */
+function renderExampleOffer() {
+  const el = document.getElementById('year-example');
+  if (!el) return;
+  let hidden = false;
+  try { hidden = localStorage.getItem(LS_NO_EXAMPLE) === '1'; } catch (e) { /* show it */ }
+  el.hidden = hasPlannedRest() || hidden;
+  el.innerHTML = el.hidden ? '' : `<p><strong>Your year has no rest planned yet.</strong> ${ EXAMPLE_YEAR }</p>
+    <button type="button" class="btn primary" ${act('setPlannedRest', true)}>Try the example year</button>
+    <button type="button" class="btn" ${act('hideExampleYear')}>Not now</button>`;
+}
+
 export function renderYear() {
   if (!state.yearRhythm) state.yearRhythm = seedYearRhythm();
   state.yearWeekMonday = mondayOfWeek(state.yearWeekMonday || 0);
@@ -227,6 +267,7 @@ export function renderYear() {
   const buckets = statsBuckets(counts);
   const protocol = counts.fast + counts.restore + counts.sprint + counts.deepRest + counts.vacation;
   const pct = Math.round((protocol / YEAR_DAYS) * 100);
+  renderExampleOffer();
   const statsEl = document.getElementById('year-stats');
   if (statsEl) {
     statsEl.innerHTML = `
@@ -249,7 +290,7 @@ export function renderYear() {
     callout.innerHTML = `<h3>Outside this personal year</h3>
       <p>Your year runs 364 days from ${ esc(state.yearRhythm.yearStartMonday) } and today is past it. Set a new year start Monday to begin the next one.</p>`;
   } else {
-    const week = formatRhythmWeek(todayIdx);
+    const week = hasPlannedRest() ? formatRhythmWeek(todayIdx) : `W${ Number(isoWeek(new Date()).slice(-2)) }`;
     const cell = cells[todayIdx];
     const date = dateForDay(state.yearRhythm.yearStartMonday, todayIdx);
     const workSched = (state.yearRhythm && state.yearRhythm.workSchedule) || defaultWorkSchedule();
@@ -292,7 +333,7 @@ export function renderYear() {
   const weekA = dateForDay(state.yearRhythm.yearStartMonday, weekStart);
   const weekB = dateForDay(state.yearRhythm.yearStartMonday, weekEnd);
   const focusIdx = cycleDayIndex(state.yearRhythm.yearStartMonday, state.yearFocusMonday || formatYmd(new Date()));
-  const wNum = focusIdx != null ? rhythmWeekNumber(focusIdx) : rhythmWeekNumber(weekStart);
+  const wNum = !hasPlannedRest() ? Number(isoWeek(parseYmd(state.yearFocusMonday)).slice(-2)) : focusIdx != null ? rhythmWeekNumber(focusIdx) : rhythmWeekNumber(weekStart);
   if (weekLabel) {
     const a = weekA ? `${ MONTHS[weekA.getMonth()] } ${ weekA.getDate() }` : `D${ weekStart }`;
     const b = weekB ? `${ MONTHS[weekB.getMonth()] } ${ weekB.getDate() }` : `D${ weekEnd }`;
@@ -304,7 +345,7 @@ export function renderYear() {
   const weekPicker = document.getElementById('year-week-picker');
   if (weekPicker) {
     const origin = firstWorkWeekMonday();
-    const maxW = Math.max(1, Math.floor((YEAR_DAYS - 1 - origin) / 7) + 1);
+    const maxW = !hasPlannedRest() ? 53 : Math.max(1, Math.floor((YEAR_DAYS - 1 - origin) / 7) + 1);
     weekPicker.min = '1';
     weekPicker.max = String(maxW);
     weekPicker.value = wNum != null ? String(wNum) : '1';
@@ -419,7 +460,7 @@ export function renderYear() {
     return;
   }
 
-  if (sectionLabel) sectionLabel.textContent = 'Click a month name to open it, or a day to open its work or rest period. Week 1 is the first week after deep rest.';
+  if (sectionLabel) sectionLabel.textContent = 'Click a month name to open it, or a day to open its work or rest period.' + (hasPlannedRest() ? ' Week 1 is the first week after deep rest.' : '');
   const yearGrid = document.getElementById('year-grid');
   if (!yearGrid) return;
   const slots = [];
@@ -438,7 +479,7 @@ export function renderYear() {
   const bottom = slots.slice(6, 12).map(s => monthCardHtml(s, false)).join('');
   yearGrid.innerHTML = `
     <div class="year-month-row">${ top }</div>
-    <div class="year-rest-band"><strong>Deep rest buffer · 28 days</strong><span>${ esc(restLabel) } · ${ calYear } Jan–Dec (wraps into Jan ${ calYear + 1 })</span></div>
+    ${ hasPlannedRest() ? `<div class="year-rest-band"><strong>Deep rest buffer · 28 days</strong><span>${ esc(restLabel) } · ${ calYear } Jan–Dec (wraps into Jan ${ calYear + 1 })</span></div>` : '' }
     <div class="year-month-row">${ bottom }</div>
   `;
   renderYearHourEdit();
