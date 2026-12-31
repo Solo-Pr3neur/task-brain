@@ -12,7 +12,7 @@ export {
   renderDayCalendar,
 } from './day-calendar.js';
 export {
-  chipHTML, boardRowHTML, dashRowClick, setDashActivityFilter, taskDomain, toggleDomainChip, newDomainKey,
+  chipHTML, boardRowHTML, dashRowClick, boardRowKey, setDashActivityFilter, taskDomain, toggleDomainChip, newDomainKey,
   toggleAddDomain, renderProjectBoard, boardLaterToggle, dropOnDomainStack, toggleDomainCol, expandAllDomains,
   collapseAllDomains, addDomainFromForm, dropOnDomainLane,
 } from './project-board.js';
