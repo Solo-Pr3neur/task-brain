@@ -95,6 +95,7 @@ export function renderDayCalendar() {
   const nightBtn = document.getElementById('night-toggle');
   if (nightBtn) {
     nightBtn.setAttribute('aria-pressed', String(folded));
+    nightBtn.setAttribute('aria-label', folded ? 'Show night' : 'Fold night');
     nightBtn.innerHTML = `☾<span class="night-label"> ${ folded ? 'Show night' : 'Fold night' }</span>`;
   }
   layoutHours(root);
