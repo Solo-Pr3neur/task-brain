@@ -39,6 +39,18 @@ export function seedYearRhythm(anchor) {
     workSchedule: defaultWorkSchedule(),
   };
 }
+/**
+ * A new plan: a plain work week and nothing else in the year. The dates of the example year stay in it, unused,
+ * for when someone tries it (`plannedRest`).
+ */
+export function emptyYearRhythm(anchor) {
+  const week = { startWeekday: 0, startHour: 9, endWeekday: 4, endHour: 17 };
+  const s = defaultWorkSchedule();
+  return {
+    ...seedYearRhythm(anchor), plannedRest: false, dayBlocks: [],
+    workSchedule: { long: { ...s.long, ...week }, short: { ...s.short, ...week } },
+  };
+}
 export function newHourLogId() {
   return 'hl-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
 }
@@ -163,6 +175,7 @@ export function normalizeRhythm(raw) {
     : base.vacations;
   return {
     version: 1, yearStartMonday, cycles, deepRest, vacations,
+    ...(raw.plannedRest === false ? { plannedRest: false } : {}),
     workSchedule: normalizeWorkSchedule(raw.workSchedule),
     dayBlocks: Array.isArray(raw.dayBlocks) ? raw.dayBlocks : null,
   };
@@ -181,16 +194,18 @@ export function paintYear(rhythm) {
         cells[d].labels.push(label); }
     }
   };
-  rhythm.cycles.forEach((c, i) => {
-    const n = i + 1;
-    mark(c.startDay, FAST_DAYS, 'fast', `C${ n } fast`);
-    mark(c.startDay + FAST_DAYS, RESTORE_DAYS, 'restore', `C${ n } restore`);
-    mark(c.startDay + FAST_DAYS + RESTORE_DAYS, SPRINT_DAYS, 'sprint', `C${ n } sprint`);
-  });
-  mark(rhythm.deepRest.startDay, DEEP_REST_DAYS, 'deepRest', 'Deep rest');
-  rhythm.vacations.forEach((v, i) => {
-    mark(snapToWeekday(v.startDay, v.startWeekday), VACATION_DAYS, 'vacation', `Vac ${ i + 1 }`);
-  });
+  if (rhythm.plannedRest !== false) {
+    rhythm.cycles.forEach((c, i) => {
+      const n = i + 1;
+      mark(c.startDay, FAST_DAYS, 'fast', `C${ n } fast`);
+      mark(c.startDay + FAST_DAYS, RESTORE_DAYS, 'restore', `C${ n } restore`);
+      mark(c.startDay + FAST_DAYS + RESTORE_DAYS, SPRINT_DAYS, 'sprint', `C${ n } sprint`);
+    });
+    mark(rhythm.deepRest.startDay, DEEP_REST_DAYS, 'deepRest', 'Deep rest');
+    rhythm.vacations.forEach((v, i) => {
+      mark(snapToWeekday(v.startDay, v.startWeekday), VACATION_DAYS, 'vacation', `Vac ${ i + 1 }`);
+    });
+  }
   for (const cell of cells) {
     if (cell.kind === 'conflict') continue;
     if (cell.kind) continue;

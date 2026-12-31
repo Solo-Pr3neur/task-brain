@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { repeatsOn, describeRepeat, normalizeRepeat, nextOccurrence, monthlyChoices } from '../js/recurring.js';
 import { parseIcs, eventsToSeries, seriesToIcs, parseIcsDate } from '../js/ics.js';
 import { state, seedYearRhythm } from '../js/state.js';
+import { upgradePayload } from '../js/upgrade.js';
 import { normalizeDayBlocks, blocksOnDate } from '../js/blocks.js';
 
 const series = (repeat, extra = {}) => ({ weekdays: [1], ...extra, repeat: normalizeRepeat(repeat) });
@@ -100,11 +101,12 @@ test('ics export round-trips through import', () => {
   assert.deepEqual(parseIcsDate('20261006'), { ymd: '2026-10-06', min: 0, allDay: true });
 });
 
-test('a fresh install gets normalized default blocks', () => {
+test('a plan from before version 21 without blocks keeps the two it had; a new one has none', () => {
   state.yearRhythm = seedYearRhythm('2026-01-05');
   state.yearRhythm.dayBlocks = null;
-  blocksOnDate('2026-10-07');
-  assert.ok(state.yearRhythm.dayBlocks.length >= 2);
+  assert.deepEqual(blocksOnDate('2026-10-07'), []);
+  state.yearRhythm.dayBlocks = normalizeDayBlocks(upgradePayload({ version: 20, tasks: [], yearRhythm: { dayBlocks: [] } }).yearRhythm.dayBlocks);
+  assert.equal(state.yearRhythm.dayBlocks.length, 2);
   state.yearRhythm.dayBlocks.forEach(b => {
     assert.equal(b.repeat.freq, 'weekly');
     assert.equal(b.workDaysOnly, true);
