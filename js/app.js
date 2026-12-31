@@ -34,6 +34,7 @@ import * as dojo from './dojo.js';
 import { openDelegatedPanel, setBoardView, needsToggle, needsEdit } from './needs-you.js';
 import * as develop from './develop.js';
 import { applyTheme, cycleTheme } from './theme.js';
+import * as copy from './copy.js';
 
 deps.save = save;
 deps.render = render;
@@ -63,7 +64,8 @@ window.onTaskDoneMaybeLearn = onTaskDoneMaybeLearn;
 window.renderSomedayPanel = renderSomedayPanel;
 
 // Everything markup can ask for (data-click="name" and friends, see actions.js).
-registerActions(plan, year, dashboard, agentUi, defer, outcome, develop, {
+registerActions(plan, year, dashboard, agentUi, defer, outcome, develop, copy, {
+  openData: () => { toggleSyncPanel(true); document.getElementById('sync-panel')?.scrollIntoView({ block: 'start' }); },
   cycleTheme, needsToggle, needsEdit, openDelegatedPanel, setBoardView, planRecovery, skipRecovery,
   switchPhase,
   clearAll,

@@ -9,7 +9,7 @@
   <title>Day Planner</title>
   <!-- Before the first paint, so a picked theme doesn't flash (js/theme.js). -->
   <script>try { const t = localStorage.getItem('tb-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}</script>
-  <link rel="stylesheet" href="styles.css?v=20261231d" />
+  <link rel="stylesheet" href="styles.css?v=20261231e" />
 </head>
 <body class="plan-active">
 <div id="app">
@@ -43,6 +43,14 @@
     </div>
     <p id="sync-msg" class="sync-msg" role="status"></p>
     <p class="sync-hint">Reconnect: Owner is the GitHub account that holds the data repo, Repo <code>task-brain-data</code> (published site) or <code>task-brain-data-staging</code> (anywhere else), then Connect &amp; pull.</p>
+    <h3>A copy of your plan</h3>
+    <p class="sync-hint">One file with everything. Use it as a backup, or to move your plan to another device.</p>
+    <div class="sync-actions">
+      <button type="button" class="btn" data-click="copySave">Save a copy</button>
+      <button type="button" class="btn" data-click="copyPick">Load a copy</button>
+      <input type="file" id="copy-file" accept=".json,application/json" hidden data-change="copyChosen" data-change-args='["$el"]' />
+    </div>
+    <div id="copy-box" class="copy-box" role="status"></div>
   </div>
 
   <!-- Organize (phase id "plan" is the old name, kept for links and saved state) -->
@@ -254,6 +262,7 @@
 
   <footer class="app-footer">
     <span id="sync-status" class="sync-status" aria-live="polite"></span>
+    <button type="button" class="report-bug theme-toggle" data-click="openData">Your data</button>
     <button type="button" id="theme-toggle" class="report-bug theme-toggle" data-click="cycleTheme" title="Auto follows the device">Theme: auto</button>
     <button type="button" class="report-bug theme-toggle" popovertarget="report-box">Report a problem</button>
     <a class="report-bug" href="https://github.com/Solo-Pr3neur/task-brain" target="_blank" rel="noopener">Source (AGPL-3.0)</a>
@@ -261,6 +270,6 @@
 </div>
 
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
-<script type="module" src="js/app.js?v=20261231d"></script>
+<script type="module" src="js/app.js?v=20261231e"></script>
 </body>
 </html>

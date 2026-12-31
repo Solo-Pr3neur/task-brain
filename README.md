@@ -17,6 +17,7 @@ Your data lives in a **private GitHub repo you create**. The app reads and write
 - **Plan** — year / month / week, seasons (click a month to switch it between the long and the short work week), protocol blocks (sprint, vacation, fast, restore, deep rest), hour stats. Week shows one period at a time: the work week (Mon–Fri long season, Mon–Thu short) or the rest between (Fri noon–Mon noon, or Thu noon–Mon noon). Click a day in Year or Month to open its period; Prev/Next alternate work and rest.
 - **On a phone** the tabs sit at the bottom of the screen; Recurring and Year setup are left out there and edited on a computer.
 - **Recurring** (Plan) — external events (set by others or imported from another calendar: fixed time, no tasks inside) and containers (your own time blocks that tasks go into), each with a domain and project. Repeats weekly (every N weeks, chosen days), monthly (day N, or the 2nd / last weekday), yearly, or once, with start and end dates, optionally only on work days. Domain colors are editable and tint the calendars and board. **Import .ics** (e.g. a Google Calendar export; re-importing updates instead of duplicating) and **Export .ics**.
+- **Your data** (footer) — **Save a copy** downloads the whole plan as one file; **Load a copy** combines it with what is on this device or replaces it, with Undo.
 - **Sync** — on open, the app pulls `data.json` from the private repo before it can push, so one device cannot overwrite the other with stale data.
 
 ## Planned after this beta
