@@ -3,7 +3,7 @@
  *
  *   data-<type>="actionName"          type: click, dblclick, change, input, keydown, submit, dragstart,
  *                                     dragend, dragover, dragleave, drop, pointerdown, mousedown,
- *                                     mousemove, focusin, focusout, toggle
+ *                                     mousemove, focusin, focusout, paste, toggle
  *   data-args='[...]'                 JSON array of arguments for data-click (also read as a fallback
  *                                     for any type without its own list)
  *   data-<type>-args='[...]'          arguments for that event type
@@ -108,7 +108,7 @@ export function dispatch(type, event) {
 }
 
 const TYPES = ['click', 'dblclick', 'change', 'input', 'keydown', 'submit', 'dragstart', 'dragend', 'dragover',
-  'dragleave', 'drop', 'pointerdown', 'mousedown', 'mousemove', 'focusin', 'focusout', 'toggle'];
+  'dragleave', 'drop', 'pointerdown', 'mousedown', 'mousemove', 'focusin', 'focusout', 'paste', 'toggle'];
 
 if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
   for (const type of TYPES) document.addEventListener(type, e => dispatch(type, e), type === 'toggle');

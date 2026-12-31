@@ -436,10 +436,35 @@ body.dashboard-active .header { margin-bottom: 0.75rem; padding-bottom: 0.65rem;
 .header:has(.now-pill:not(.idle)) .hi-switch { display: none; }
 
 /* ----- Organize: toolbar, task input, import report ----- */
-.organize-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 10px; }
 .import-week-pick { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--txt2); font-family: var(--nums); }
 .import-week-pick .btn { padding: 8px 12px; line-height: 1; }
-.organize-actions { display: flex; gap: 6px; margin-left: auto; }
+.more-btn { font-weight: 700; font-size: 17px; line-height: 1; padding: 8px 14px; }
+.more-menu, .quick-add {
+  margin: 0; padding: 6px; border: 1px solid var(--border-md); border-radius: var(--radius-lg);
+  background: var(--card); color: var(--txt); box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+}
+.more-menu { position: absolute; inset: var(--menu-top, 100px) var(--menu-right, 16px) auto auto; width: 320px; }
+.menu-item {
+  display: flex; flex-direction: column; gap: 1px; width: 100%; padding: 10px 12px; border: 0; border-radius: var(--radius);
+  background: none; color: var(--txt); font: inherit; text-align: left; cursor: pointer;
+}
+.menu-item:hover { background: var(--surface); }
+.menu-item span { font-size: 12px; color: var(--txt2); }
+.menu-group { border: solid var(--border); border-width: 1px 0; margin: 4px 0; padding: 4px 0; }
+.more-menu .import-week-pick { display: flex; justify-content: space-between; margin: 0 12px 6px; }
+.bulk-actions { display: flex; gap: 6px; margin-top: 6px; }
+.quick-add-btn {
+  position: fixed; right: max(20px, env(safe-area-inset-right, 0px)); bottom: calc(var(--tabbar-h) + 20px); z-index: 40;
+  width: 48px; height: 48px; border: 0; border-radius: 50%; background: var(--txt); color: var(--bg);
+  font-size: 26px; line-height: 1; cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,0.25);
+}
+body.plan-active .quick-add-btn { display: none; }
+.quick-add { inset: auto 20px calc(var(--tabbar-h) + 78px) auto; width: min(380px, calc(100vw - 24px)); padding: 12px; }
+.quick-add .input-row { margin: 0; }
+.quick-msg { margin: 8px 2px 0; font-size: 12px; color: var(--txt2); overflow-wrap: anywhere; }
+.quick-msg:empty { display: none; }
+/* Room to scroll the last row out from under the + button. */
+#dash-board-panel::after { content: ''; flex: 0 0 64px; }
 #week-plan-msg { color: var(--txt2); }
 .import-report-wrap { margin-top: 8px; }
 .import-report-wrap:not(:empty) { margin-bottom: 12px; }
@@ -1640,14 +1665,15 @@ body.dashboard-active .app-footer { padding: 6px 0 0; }
   .btn { min-height: 38px; }
   .card-actions .card-btn, .chip-actions .card-btn { width: 34px; height: 34px; }
   .pill { padding: 8px 14px; font-size: 14px; }
-  /* Organize: the file actions on one row, input + Add together. */
-  .organize-toolbar { flex-direction: column; align-items: stretch; gap: 8px; }
-  .import-week-pick { justify-content: space-between; }
-  .organize-actions { margin: 0; display: grid; grid-template-columns: repeat(3, 1fr); }
-  .organize-actions .btn { padding: 9px 4px; font-size: 13px; text-align: center; justify-content: center; white-space: nowrap; }
+  .more-menu { position: fixed; inset: auto 0 0 0; width: 100%; max-width: none; border-width: 1px 0 0; border-radius: 16px 16px 0 0;
+    padding: 10px 8px calc(16px + env(safe-area-inset-bottom, 0px)); }
+  .more-menu::backdrop { background: rgba(0,0,0,0.35); }
+  .menu-item { padding: 13px 12px; }
+  .quick-add { inset: auto 12px calc(var(--tabbar-h) + 78px) auto; }
   .input-row { flex-wrap: wrap; }
   .input-row input { min-width: 0; flex: 1 1 100%; }
-  .input-row.add-row .btn { flex: 0 0 auto; min-width: 64px; }
+  .input-row.add-row .btn { flex: 0 0 auto; }
+  .input-row.add-row .btn.primary { min-width: 64px; }
   .plan-row.plan-row-2 { grid-template-columns: 1fr; }
   .plan-main-row { gap: 12px 18px; }
   .plan-q { --ctl-h: 38px; }
