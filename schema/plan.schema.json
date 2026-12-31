@@ -15,8 +15,9 @@
   },
   "$defs": {
     "domain": {
+      "description": "A domain of the user's own list. The scripts fill in the allowed names from data.json.",
       "type": "string",
-      "enum": ["ALFA", "Dorst", "SwingShuffle", "SwingSociety", "SoftwareDev", "Personal", "Other"]
+      "minLength": 1
     },
     "timepressure": {
       "type": "string",

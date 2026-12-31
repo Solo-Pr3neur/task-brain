@@ -1,84 +1,85 @@
-/** Canonical + custom domains — Dashboard columns. */
+/** Domains: the areas a plan is divided into. The list is the user's own (state.customDomains). */
 
-import { state } from './state.js';
+import { state, uid } from './state.js';
+import { domainKey } from './upgrade.js';
 
-export const CANONICAL_DOMAINS = [
-  { id: 'ALFA', label: 'ALFA', shared: true },
-  { id: 'SwingSociety', label: 'Swing Society', shared: true },
-  { id: 'SwingShuffle', label: 'Swing & Shuffle', shared: true },
-  { id: 'Dorst', label: 'Dorst', shared: true },
-  { id: 'Dev', label: 'Dev', shared: false },
-  { id: 'Personal', label: 'Personal', shared: false },
-];
+/** Work without a domain lands here, so this one always exists (it can be renamed). */
+const FALLBACK = { id: 'Personal', label: 'Personal', color: '#1D9E75' };
+const PALETTE = ['#7F77DD', '#2A9D8F', '#C17A3A', '#9B59B6', '#16A085', '#E76F51', '#8D99AE', '#B5838D'];
 
-/** Default colors (match the original CSS); custom domains take the palette in order. */
-export const DEFAULT_DOMAIN_COLORS = {
-  ALFA: '#E24B4A',
-  SwingSociety: '#D4537E',
-  SwingShuffle: '#378ADD',
-  Dorst: '#EF9F27',
-  Dev: '#8E5BD8', // violet: blue is Swing & Shuffle's
-  Personal: '#1D9E75',
-};
-const CUSTOM_DOMAIN_PALETTE = ['#7F77DD', '#2A9D8F', '#C17A3A', '#9B59B6', '#16A085', '#E76F51', '#8D99AE', '#B5838D'];
-
-/** @deprecated use allDomains() — kept for imports that expect DOMAINS array of objects */
-export const DOMAINS = CANONICAL_DOMAINS;
-
-export const DOMAIN_IDS = CANONICAL_DOMAINS.map(d => d.id);
-
-const ALIASES = {
-  alfa: 'ALFA',
-  dorst: 'Dorst',
-  personal: 'Personal',
-  softwaredev: 'Dev',
-  'software dev': 'Dev',
-  dev: 'Dev',
-  swingshuffle: 'SwingShuffle',
-  'swing&shuffle': 'SwingShuffle',
-  'swing & shuffle': 'SwingShuffle',
-  swingsociety: 'SwingSociety',
-  'swing society': 'SwingSociety',
-  other: 'Personal',
-};
+/** Other names a domain goes by in an imported plan; `project` when the name means a project in it. */
+function normalizeAliases(list) {
+  return (Array.isArray(list) ? list : [])
+    .map(a => (typeof a === 'string' ? { name: a } : a))
+    .filter(a => a && String(a.name || '').trim())
+    .map(a => ({ name: String(a.name).trim(), ...(a.project ? { project: String(a.project) } : {}) }));
+}
 
 export function normalizeCustomDomains(list) {
   if (!Array.isArray(list)) return [];
-  const seen = new Set(DOMAIN_IDS);
+  const seen = new Set();
   const out = [];
   list.forEach(d => {
     if (!d || typeof d !== 'object') return;
-    let id = String(d.id || '').trim();
     const label = String(d.label || d.name || '').trim();
     if (!label) return;
-    if (!id) {
-      id = label.toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'domain';
-    }
+    const id = String(d.id || '').trim() || slug(label);
     if (seen.has(id)) return;
     seen.add(id);
-    out.push({ id, label, shared: !!d.shared, ...(d.updatedAt ? { updatedAt: d.updatedAt } : {}) });
+    const aliases = normalizeAliases(d.aliases);
+    out.push({
+      id, label,
+      ...(/^#[0-9a-f]{6}$/i.test(String(d.color || '')) ? { color: d.color } : {}),
+      ...(aliases.length ? { aliases } : {}),
+      ...(d.updatedAt ? { updatedAt: d.updatedAt } : {}),
+    });
   });
   return out;
 }
 
+/** Latin names get a readable id; others (Кирилица) a random one. */
+function slug(label) {
+  return label.toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || `d-${uid()}`;
+}
+
 export function allDomains() {
   if (!Array.isArray(state.customDomains)) state.customDomains = [];
-  return CANONICAL_DOMAINS.concat(state.customDomains);
+  return state.customDomains.some(d => d.id === FALLBACK.id) ? state.customDomains : state.customDomains.concat(FALLBACK);
+}
+
+/** A name from a plan → { domain, project } by id, label or alias, whatever its spaces and capitals. Null if unknown. */
+export function findDomain(raw) {
+  const s = String(raw || '').trim();
+  const key = domainKey(s);
+  if (!key) return null;
+  const all = allDomains();
+  const hit = all.find(d => d.id === s) || all.find(d => domainKey(d.label) === key) || all.find(d => domainKey(d.id) === key);
+  if (hit) return { domain: hit.id, project: null };
+  for (const d of all) {
+    const a = (d.aliases || []).find(x => domainKey(x.name) === key);
+    if (a) return { domain: d.id, project: a.project || null };
+  }
+  return key === 'other' ? { domain: FALLBACK.id, project: null } : null;
 }
 
 export function normalizeDomainId(raw) {
-  const s = String(raw || '').trim();
-  if (!s) return null;
-  const all = allDomains();
-  if (all.some(d => d.id === s)) return s;
-  const key = s.toLowerCase().replace(/\s+/g, ' ');
-  if (ALIASES[key]) return ALIASES[key];
-  const byLabel = all.find(d => d.label.toLowerCase() === key);
-  if (byLabel) return byLabel.id;
-  if (key.includes('swing') && key.includes('shuffle')) return 'SwingShuffle';
-  if (key.includes('swing') && (key.includes('society') || key.includes('buzz'))) return 'SwingSociety';
-  if (key === 'softwaredev' || key.includes('software')) return 'Dev';
-  return null;
+  const hit = findDomain(raw);
+  return hit ? hit.domain : null;
+}
+
+/**
+ * A record that names a domain the list doesn't have (another device, an old file) brings it back.
+ * Without this the task would be moved to Personal and its domain lost.
+ */
+export function restoreMissingDomains() {
+  const check = raw => {
+    const id = String(raw || '').trim();
+    if (!id || findDomain(id)) return;
+    state.customDomains.push({ id, label: id.replace(/([a-z])([A-Z])/g, '$1 $2') });
+  };
+  if (!Array.isArray(state.customDomains)) state.customDomains = [];
+  (state.tasks || []).forEach(t => check(t.domain));
+  (state.projects || []).forEach(p => (Array.isArray(p.domains) && p.domains.length ? p.domains : [p.domain]).forEach(check));
 }
 
 export function domainLabel(id) {
@@ -107,16 +108,32 @@ export function primaryDomain(projectOrTask) {
   return normalizeDomainId(projectOrTask.domain) || 'Personal';
 }
 
+const taken = (name, exceptId = null) => allDomains().some(d => d.id !== exceptId && domainKey(d.label) === domainKey(name));
+
 export function addCustomDomain(label) {
   const name = String(label || '').trim();
   if (!name) return { ok: false, error: 'Name required' };
+  if (taken(name)) return { ok: false, error: 'Domain already exists' };
   if (!Array.isArray(state.customDomains)) state.customDomains = [];
-  const id = name.toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'domain';
-  if (allDomains().some(d => d.id === id || d.label.toLowerCase() === name.toLowerCase())) {
-    return { ok: false, error: 'Domain already exists' };
-  }
-  state.customDomains.push({ id, label: name, shared: false });
+  const base = slug(name);
+  let id = base;
+  for (let n = 2; allDomains().some(d => d.id === id); n++) id = `${base}-${n}`;
+  state.customDomains.push({ id, label: name });
   return { ok: true, id };
+}
+
+/** Only the name changes; tasks point at the id. The old name still works in an imported plan. */
+export function renameDomain(id, label) {
+  const name = String(label || '').trim();
+  if (!name || taken(name, id)) return false;
+  let d = state.customDomains.find(x => x.id === id);
+  if (!d && id === FALLBACK.id) { d = { ...FALLBACK }; state.customDomains.push(d); }
+  if (!d || d.label === name) return false;
+  const aliases = normalizeAliases(d.aliases);
+  if (domainKey(d.label) !== domainKey(name) && !aliases.some(a => domainKey(a.name) === domainKey(d.label))) aliases.push({ name: d.label });
+  d.label = name;
+  if (aliases.length) d.aliases = aliases;
+  return true;
 }
 
 export function isDomainCollapsed(domainId) {
@@ -146,9 +163,11 @@ export function domainColor(domainId) {
   const id = normalizeDomainId(domainId) || domainId;
   const custom = state.domainColors && state.domainColors[id];
   if (custom) return custom;
-  if (DEFAULT_DOMAIN_COLORS[id]) return DEFAULT_DOMAIN_COLORS[id];
-  const i = (state.customDomains || []).findIndex(d => d.id === id);
-  return i >= 0 ? CUSTOM_DOMAIN_PALETTE[i % CUSTOM_DOMAIN_PALETTE.length] : '#8D99AE';
+  const all = allDomains();
+  const i = all.findIndex(d => d.id === id);
+  if (i < 0) return '#8D99AE';
+  // Domains without a color of their own take the palette in order.
+  return all[i].color || PALETTE[all.slice(0, i).filter(d => !d.color).length % PALETTE.length];
 }
 
 export function setDomainColor(domainId, color) {

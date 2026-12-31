@@ -10,7 +10,6 @@ export {
   importWeeklyPlanRows,
   importWeeklyPlanJson,
   parseCsvText,
-  DOMAINS,
 } from './import-plan.js';
 
 export { uid };

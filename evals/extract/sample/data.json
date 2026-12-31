@@ -1,0 +1,40 @@
+{
+  "version": 20,
+  "customDomains": [
+    {
+      "id": "Museum",
+      "label": "Museum"
+    },
+    {
+      "id": "Dance club",
+      "label": "Dance club"
+    },
+    {
+      "id": "Brewery",
+      "label": "Brewery"
+    },
+    {
+      "id": "Shop",
+      "label": "Shop"
+    },
+    {
+      "id": "Learning",
+      "label": "Learning"
+    },
+    {
+      "id": "Personal",
+      "label": "Personal"
+    }
+  ],
+  "projects": [
+    {
+      "id": "spring-social",
+      "name": "Spring Social",
+      "domain": "Dance club",
+      "domains": [
+        "Dance club"
+      ]
+    }
+  ],
+  "tasks": []
+}
