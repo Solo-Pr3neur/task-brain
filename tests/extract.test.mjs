@@ -4,13 +4,18 @@ import { readFileSync } from 'fs';
 import { validate, schemaForModel, stripNulls } from '../scripts/lib/validate.mjs';
 import { mondayOfIsoWeek, ymd, previousWeek, weekReview, buildPrebrief, extractionContext } from '../scripts/lib/week.mjs';
 import { scoreCase, nameSimilarity } from '../scripts/eval_extract.mjs';
+import { loadSchema, extractionSystemPrompt } from '../scripts/extract_week.mjs';
 
 const schema = JSON.parse(readFileSync(new URL('../schema/plan.schema.json', import.meta.url)));
 
 test('plan schema accepts the sample and rejects bad items', () => {
   const sample = JSON.parse(readFileSync(new URL('../evals/extract/sample/expected.json', import.meta.url)));
-  assert.deepEqual(validate(schema, sample), []);
-  const errs = validate(schema, { version: 1, items: [{ name: '', domain: 'Mars', length: 45, extra: 1 }] });
+  const data = JSON.parse(readFileSync(new URL('../evals/extract/sample/data.json', import.meta.url)));
+  const own = loadSchema(data);                                 // only the user's own domains are allowed
+  assert.deepEqual(validate(own, sample), []);
+  assert.match(extractionSystemPrompt(own, '2026-W42', ''), /Museum, Dance club, Brewery, Shop, Learning, Personal, Other/);
+  assert.deepEqual(loadSchema().$defs.domain.enum, ['Work', 'Personal', 'Other'], 'without data: the starting domains');
+  const errs = validate(own, { version: 1, items: [{ name: '', domain: 'Mars', length: 45, extra: 1 }] });
   assert.ok(errs.some(e => e.includes('/items/0/name')));
   assert.ok(errs.some(e => e.includes('/items/0/domain')));
   assert.ok(errs.some(e => e.includes('/items/0/length')));

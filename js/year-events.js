@@ -5,7 +5,7 @@
 import { state, esc, uid, formatHHMM, parseHHMM, todayYmd, WEEKDAY_SHORT } from './state.js';
 import { deps } from './deps.js';
 import { dayBlocks, activityRules } from './blocks.js';
-import { allDomains, domainColor, domainLabel, domainStyleVar, setDomainColor } from './domains.js';
+import { allDomains, domainColor, domainLabel, domainStyleVar, renameDomain, setDomainColor } from './domains.js';
 import { projectsInDomain } from './projects.js';
 import { FREQS, describeRepeat, monthlyChoices, normalizeRepeat } from './recurring.js';
 import { parseIcs, eventsToSeries, seriesToIcs } from './ics.js';
@@ -92,14 +92,14 @@ export function renderRecurringEditor() {
   const blocks = dayBlocks();
   const events = blocks.filter(b => b.rule === 'event');
   const containers = blocks.filter(b => b.rule !== 'event');
-  const colors = allDomains().map(d => `<label class="domain-color">
-      <input type="color" value="${domainColor(d.id)}" ${actOn('change', 'setDomainColorFromInput', d.id, '$value')} />
-      ${esc(d.label)}
-    </label>`).join('');
+  const colors = allDomains().map(d => `<div class="domain-color">
+      <input type="color" value="${domainColor(d.id)}" aria-label="Color of ${esc(d.label)}" ${actOn('change', 'setDomainColorFromInput', d.id, '$value')} />
+      <input type="text" class="domain-name" value="${esc(d.label)}" aria-label="Name of ${esc(d.label)}" ${actOn('change', 'renameDomainFromInput', d.id, '$value')} />
+    </div>`).join('');
   const rules = activityRules().map(rule => `<li>${esc(rule.kind)} “${esc(rule.value)}” → ${esc(rule.activity)}
     <button type="button" class="btn" ${act('removeActivityRule', rule.id)}>Remove</button></li>`).join('');
   el.innerHTML = `
-    <div class="section-label">Domain colors</div>
+    <div class="section-label">Domains · name and color</div>
     <div class="domain-colors">${colors}</div>
     <div class="section-label">External events · set by others or imported (.ics) · fixed time, no tasks inside</div>
     ${events.map(seriesRowHTML).join('') || '<p class="bulk-hint">None yet.</p>'}
@@ -210,6 +210,10 @@ export function removeSeries(id) {
   rerender();
 }
 
+export function renameDomainFromInput(domainId, label) {
+  renameDomain(domainId, label);
+  rerender();
+}
 export function setDomainColorFromInput(domainId, color) {
   setDomainColor(domainId, color);
   rerender();

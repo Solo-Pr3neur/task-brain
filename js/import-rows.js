@@ -1,41 +1,21 @@
 /** Reading one imported cell or CSV row: domains, lengths, priority, who. */
-import { mondayOnOrBefore, addDaysLocal, DEFAULT_DURATION } from './state.js';
-import { DOMAINS as DOMAIN_LIST, normalizeDomainId } from './domains.js';
+import { state, mondayOnOrBefore, addDaysLocal, DEFAULT_DURATION } from './state.js';
+import { allDomains, findDomain } from './domains.js';
+import { domainKey } from './upgrade.js';
 import { ensureProjectForDomain } from './projects.js';
 
-export const DOMAINS = DOMAIN_LIST.map(d => d.id);
 export const LENGTHS = [15, 30, 60, 180];
 export const SLOT_START = { morning: 9 * 60, afternoon: 13 * 60, evening: 18 * 60 };
 export const DAY_OFFSET = { monday: 0, tuesday: 1, wednesday: 2, thursday: 3, friday: 4, saturday: 5, sunday: 6 };
 
-/** CSV Domain cell → { domain, project hint } — project names stay separate. */
-const DOMAIN_CELL_HINTS = {
-  alfa: { domain: 'ALFA', project: null },
-  dorst: { domain: 'Dorst', project: null },
-  personal: { domain: 'Personal', project: null },
-  other: { domain: 'Personal', project: null },
-  softwaredev: { domain: 'Dev', project: null },
-  'software dev': { domain: 'Dev', project: null },
-  dev: { domain: 'Dev', project: null },
-  swingshuffle: { domain: 'SwingShuffle', project: null },
-  'swing&shuffle': { domain: 'SwingShuffle', project: null },
-  'swing & shuffle': { domain: 'SwingShuffle', project: null },
-  swingsociety: { domain: 'SwingSociety', project: null },
-  'swing society': { domain: 'SwingSociety', project: null },
-  swingbuzz: { domain: 'SwingSociety', project: 'Swing Buzz' },
-  'swing buzz': { domain: 'SwingSociety', project: 'Swing Buzz' },
-};
-
+/** CSV Domain cell → { domain, project hint }; the name of an existing project counts too. */
 export function resolveDomainProject(rawDomain) {
   const raw = String(rawDomain || '').trim();
   if (!raw) return { domain: null, project: null, warnings: ['missing domain'] };
-  const key = raw.toLowerCase().replace(/\s+/g, ' ');
-  if (DOMAIN_CELL_HINTS[key]) {
-    return { ...DOMAIN_CELL_HINTS[key], warnings: [] };
-  }
-  const id = normalizeDomainId(raw);
-  if (id) return { domain: id, project: null, warnings: [] };
-  // Unknown string used as project name under Personal
+  const hit = findDomain(raw);
+  if (hit) return { ...hit, warnings: [] };
+  const p = (state.projects || []).find(x => x.id !== 'unassigned' && domainKey(x.name) === domainKey(raw));
+  if (p) return { domain: p.domain, project: p.name, warnings: [] };
   return { domain: 'Personal', project: raw, warnings: [`Domain "${raw}" is not known — made a project under Personal`] };
 }
 
@@ -50,13 +30,21 @@ export function defaultImportMonday(now = new Date()) {
   return wd >= 4 ? addDaysLocal(mon, 7) : mon;
 }
 
-/** Domain written in a task name ("Swing Buzz: Bus rental", "ALFA plan preparation"), longest match first. */
+/** Everyday words: in a task name they rarely mean the domain ("work out", "dev meeting"). */
+const TOO_COMMON = new Set(['personal', 'work', 'home', 'dev', 'other']);
+
+/** Domain written in a task name ("Garden club: bus rental"), longest match first. */
 export function domainFromName(name) {
-  const text = ' ' + String(name || '').toLowerCase().replace(/[^a-z0-9&]+/g, ' ') + ' ';
-  const keys = Object.keys(DOMAIN_CELL_HINTS).filter(k => k !== 'other' && k !== 'personal' && k !== 'dev')
-    .sort((a, b) => b.length - a.length);
-  const hit = keys.find(k => text.includes(' ' + k.replace(/[^a-z0-9&]+/g, ' ').trim() + ' '));
-  return hit ? DOMAIN_CELL_HINTS[hit] : null;
+  const words = s => ` ${String(s || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `;
+  const text = words(name);
+  const names = [];
+  allDomains().forEach(d => {
+    [d.label, d.id].forEach(n => names.push({ words: words(n), domain: d.id, project: null }));
+    (d.aliases || []).forEach(a => names.push({ words: words(a.name), domain: d.id, project: a.project || null }));
+  });
+  const hit = names.filter(n => n.words.trim() && !TOO_COMMON.has(n.words.trim()))
+    .sort((a, b) => b.words.length - a.words.length).find(n => text.includes(n.words));
+  return hit ? { domain: hit.domain, project: hit.project } : null;
 }
 
 export function snapLength(n) {

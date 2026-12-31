@@ -6,6 +6,7 @@
 import { state, esc, dayLabel, formatYmd } from './state.js';
 import { deps } from './deps.js';
 import { act } from './actions.js';
+import { upgradePayload } from './upgrade.js';
 import { getPersistPayload, applyPersistPayload } from './storage.js';
 import { mergePayloads, markClean, pruneTombstones, setDirty } from './merge.js';
 
@@ -23,7 +24,7 @@ export function readCopy(text) {
     throw new Error('This file is not a Shijin copy.');
   }
   if (p.version > getPersistPayload().version) throw new Error('This copy was made by a newer Shijin. Reload the page to update, then try again.');
-  return p;
+  return upgradePayload(p);
 }
 
 /** Newest version of each task wins, nothing is lost; the same rules as sync. */

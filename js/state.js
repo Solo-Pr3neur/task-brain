@@ -93,9 +93,6 @@ export const state = {
 };
 
 export const BUILTIN_PROJECTS = [
-  { id: 'swing-shuffle', label: 'Swing&Shuffle' },
-  { id: 'alfa', label: 'ALFA' },
-  { id: 'dorst', label: 'Dorst' },
   { id: 'personal', label: 'Personal' },
 ];
 export const PROJECT_PALETTE = ['#7F77DD', '#D4537E', '#5B8DEF', '#C17A3A', '#2A9D8F', '#E76F51', '#9B59B6', '#16A085'];

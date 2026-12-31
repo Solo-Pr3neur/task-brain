@@ -1,5 +1,7 @@
 /** ISO weeks, the extraction prompt context, and the weekly prebrief — all from data.json. */
 
+import { defaultDomains, upgradePayload } from '../../js/upgrade.js';
+
 const pad2 = n => String(n).padStart(2, '0');
 export const ymd = d => `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`;
 const addDays = (d, n) => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + n));
@@ -51,6 +53,12 @@ function projectNames(data) {
   (data.projects || []).forEach(p => byId.set(p.id, p));
   (data.customProjects || []).forEach(p => { if (!byId.has(p.id)) byId.set(p.id, { id: p.id, name: p.label, domain: p.domain }); });
   return byId;
+}
+
+/** The user's domains by name, and Other for what fits none. Without data: the two every plan starts with. */
+export function domainNames(data) {
+  const own = (data && upgradePayload(data).customDomains) || defaultDomains();
+  return [...new Set([...own.map(d => d.label), ...(own.some(d => d.id === 'Personal') ? [] : ['Personal']), 'Other'])];
 }
 
 /** Short text the extractor sees so it reuses existing project names and does not duplicate open tasks. */

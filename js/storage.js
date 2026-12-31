@@ -11,6 +11,7 @@ import { stampChanges, markClean, pruneTombstones, setDirty } from './merge.js';
 import { normalizeErrands } from './agent-core.js';
 import { applyDevelopPayload } from './develop.js';
 import { normalizeNotes } from './notes.js';
+import { DATA_VERSION, upgradePayload, defaultDomains } from './upgrade.js';
 
 export function save() {
   const changed = stampChanges(getPersistPayload());
@@ -33,7 +34,8 @@ export function getPersistPayload() {
   return {
     // v18: tasks carry createdAt and outcome.length (both optional; normalizeTask fills absent as unknown).
     // v19: notes, loose texts with an optional project (absent = none).
-    version: 19,
+    // v20: domains are the user's own list (customDomains, js/upgrade.js).
+    version: DATA_VERSION,
     updatedAt: new Date().toISOString(),
     settingsUpdatedAt: state.settingsUpdatedAt || null,
     tombstones: state.tombstones || [],
@@ -62,8 +64,9 @@ export function getPersistPayload() {
   };
 }
 
-export function applyPersistPayload(d) {
-  if (!d || typeof d !== 'object') return;
+export function applyPersistPayload(raw) {
+  if (!raw || typeof raw !== 'object') return;
+  const d = upgradePayload(raw);
   // v3 → v4: ensure status/reviewAt/domain on tasks (normalizeTask handles defaults)
   state.tasks = (d.tasks || []).map(normalizeTask);
   // v18 → v19: notes (js/notes.js); absent = none.
@@ -125,6 +128,7 @@ export function load() {
     }
     if (d) applyPersistPayload(d);
     else { state.yearRhythm = seedYearRhythm();
+      state.customDomains = defaultDomains();
       state.yearHourLogs = [];
       state.customProjects = []; }
   } catch (e) { state.yearRhythm = seedYearRhythm();

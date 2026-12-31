@@ -66,7 +66,6 @@ async function main() {
   const casesDir = resolve(argv.includes('--cases') ? flagValue(argv, argv.indexOf('--cases'), '--cases') : 'evals/extract');
   const savePath = argv.includes('--save') ? flagValue(argv, argv.indexOf('--save'), '--save') : null;
   const cfg = providerConfig();
-  const schema = loadSchema();
   const cases = readdirSync(casesDir, { withFileTypes: true })
     .filter(d => d.isDirectory() && existsSync(join(casesDir, d.name, 'expected.json')))
     .map(d => d.name).sort();
@@ -82,6 +81,7 @@ async function main() {
     const data = existsSync(join(dir, 'data.json')) ? JSON.parse(readFileSync(join(dir, 'data.json'), 'utf8')) : null;
     if (expected.weekOf && !realDate(expected.weekOf)) throw new Error(`${name}/expected.json: weekOf "${expected.weekOf}" is not a real YYYY-MM-DD date`);
     const week = expected.weekOf ? isoWeek(realDate(expected.weekOf)) : isoWeek();
+    const schema = loadSchema(data);
     const t0 = Date.now();
     try {
       const { value } = await generateJson({

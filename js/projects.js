@@ -1,6 +1,6 @@
 /** Project entity under Domains (many-to-many via project.domains[]). */
 import { state, BUILTIN_PROJECTS, PROJECT_PALETTE, slugProjectId, isBuiltinProject } from './state.js';
-import { DOMAINS, normalizeDomainId, normalizeDomainsList, primaryDomain } from './domains.js';
+import { normalizeDomainId, normalizeDomainsList, primaryDomain, restoreMissingDomains } from './domains.js';
 
 export const ACTIVITIES = [
   { id: 'research', label: 'Research / Plan' },
@@ -10,9 +10,6 @@ export const ACTIVITIES = [
 ];
 
 const BUILTIN_META = {
-  'swing-shuffle': { name: 'Swing&Shuffle', domains: ['SwingShuffle'] },
-  alfa: { name: 'ALFA', domains: ['ALFA'] },
-  dorst: { name: 'Dorst', domains: ['Dorst'] },
   personal: { name: 'Personal', domains: ['Personal'] },
   unassigned: { name: 'Unassigned', domains: ['Personal'] },
 };
@@ -50,6 +47,7 @@ function syncCustomMirror(p) {
 /** Ensure state.projects exists; migrate builtins + customProjects + domains[]. */
 export function ensureProjectsMigrated() {
   if (!Array.isArray(state.projects)) state.projects = [];
+  restoreMissingDomains();
   const byId = new Map(state.projects.map(p => [p.id, p]));
 
   BUILTIN_PROJECTS.forEach((b, i) => {
@@ -257,4 +255,4 @@ export function listMergeCandidates() {
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
-export { DOMAINS, primaryDomain };
+export { primaryDomain };

@@ -14,7 +14,7 @@ import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'fs';
 import { resolve, join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { generateJson, providerConfig } from './lib/llm.mjs';
-import { isoWeek, mondayOfIsoWeek, ymd, extractionContext, buildPrebrief, flagValue } from './lib/week.mjs';
+import { isoWeek, mondayOfIsoWeek, ymd, extractionContext, buildPrebrief, domainNames, flagValue } from './lib/week.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -31,15 +31,18 @@ function parseArgs(argv) {
   return args;
 }
 
-export function loadSchema() {
-  return JSON.parse(readFileSync(join(ROOT, 'schema/plan.schema.json'), 'utf8'));
+/** The plan schema; with data.json, only the user's own domains are allowed. */
+export function loadSchema(data = null) {
+  const schema = JSON.parse(readFileSync(join(ROOT, 'schema/plan.schema.json'), 'utf8'));
+  schema.$defs.domain.enum = domainNames(data);
+  return schema;
 }
 
 export function extractionSystemPrompt(schema, weekLabel, context) {
   const domains = schema.$defs.domain.enum.join(', ');
   return `You turn the owner's spoken weekly planning session into the week plan for ${weekLabel} (Monday ${ymd(mondayOfIsoWeek(weekLabel))}).
 
-The owner runs several ventures. Domains: ${domains}. A project belongs to one domain (e.g. "Swing Buzz" is a project under SwingSociety, not a domain).
+Domains (the areas the owner's work is divided into): ${domains}. A project belongs to one domain and is never a domain itself.
 Each item is one task the owner decided on. Use:
 - activity: research (research/plan), communicate (calls, emails, delegating to people), act (doing the work), learn (study/practice).
 - lno: L = high-leverage, give it the best energy; N = do it well enough; O = minimize, batch or delegate. Omit if unclear.
@@ -48,7 +51,7 @@ Each item is one task the owner decided on. Use:
 - slot: morning, afternoon or evening whenever the owner names a time of day; with a weekday but no time of day, use morning.
 - status: omit it for normal tasks this week. Use "done" only for things reported as already finished, and "someday" only for ideas the owner explicitly parks for later ("someday", "maybe", "not now").
 - assignee: "person" with delegateTo (their name) when the owner hands the task to someone; "ai" when they say the assistant should do it; otherwise omit.
-- project: when a named project is mentioned (e.g. "for Swing Buzz"), put it in project and leave it out of the name.
+- project: when a named project is mentioned (e.g. "for the spring festival"), put it in project and leave it out of the name.
 - priority 0–3 (3 = most important) and timepressure (urgent | important) when stated or clearly implied.
 Keep task names short and imperative, in the owner's words. Do not invent tasks that were not discussed.
 ${context ? `\n${context}\n` : ''}
@@ -70,7 +73,7 @@ async function main() {
       process.exit(1);
     }
     const transcript = readFileSync(resolve(args.transcript), 'utf8');
-    const schema = loadSchema();
+    const schema = loadSchema(data);
     const cfg = providerConfig();
     console.error(`Extracting ${week} with ${cfg.provider}/${cfg.model}…`);
     const { value: plan, attempts } = await generateJson({
