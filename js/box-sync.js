@@ -27,7 +27,11 @@ const AWAY_DAYS = TOMBSTONE_DAYS - 5;
  * One server per environment, so a real code can't reach a real box from staging or a preview.
  * An address that isn't listed has no encrypted sync, and the app doesn't show it.
  */
-const SERVERS = { localhost: 'http://localhost:8787/box' };
+const SERVERS = {
+  localhost: 'http://localhost:8787/box',
+  // Staging (server/wrangler.staging.jsonc). Other Vercel previews have none.
+  'task-brain-pi.vercel.app': 'https://shijin-box-staging.ganbare.workers.dev/box',
+};
 export function boxServer(host = typeof location !== 'undefined' ? location.hostname : '') {
   return Object.hasOwn(SERVERS, host) ? SERVERS[host] : '';
 }
