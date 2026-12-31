@@ -1,6 +1,7 @@
-/** Adding tasks: the field on Organize, a pasted list, the ⋯ menu, and the + on the other tabs. */
+/** Adding tasks: the field on Organize, a pasted list, the ⋯ menu, and the + on every tab. */
 import { state, newTask } from './state.js';
 import { deps } from './deps.js';
+import { addNote } from './notes.js';
 
 const el = id => document.getElementById(id);
 
@@ -63,17 +64,31 @@ export function importBulk() {
 
 export function pickPlanFile() { el('week-plan-file')?.click(); }
 
-export function quickAddOnEnter(e) { if (e.key === 'Enter') quickAdd(); }
+/** The + box holds a task (one line) or a note (as long as you like). It remembers the last choice. */
+let kind = 'task';
+export function quickKind(k) {
+  kind = k === 'note' ? 'note' : 'task';
+  const from = el(kind === 'note' ? 'quick-input' : 'quick-note'), to = el(kind === 'note' ? 'quick-note' : 'quick-input');
+  if (from && to && from.value.trim() && !to.value.trim()) { to.value = from.value; from.value = ''; }
+  if (el('quick-input')) el('quick-input').hidden = kind === 'note';
+  if (el('quick-note')) el('quick-note').hidden = kind !== 'note';
+  to?.focus();
+}
+/** Enter adds a task; in a note it starts a new line, and Ctrl or Cmd + Enter adds it. */
+export function quickAddOnEnter(e) {
+  if (e.key === 'Enter' && (kind === 'task' || e.ctrlKey || e.metaKey)) { e.preventDefault(); quickAdd(); }
+}
 /** Stays open, so a few thoughts can go in one after another. */
 export function quickAdd() {
-  const inp = el('quick-input');
-  const name = inp && inp.value.trim();
-  if (!name) return;
+  const inp = el(kind === 'note' ? 'quick-note' : 'quick-input');
+  const text = inp && inp.value.trim();
+  if (!text) return;
   inp.value = '';
-  addNames([name]);
-  deps.renderDashboard();
+  const first = text.split('\n')[0].slice(0, 60);
+  if (kind === 'note') addNote(text);
+  else { addNames([text]); deps.renderDashboard(); }
   const msg = el('quick-msg');
-  if (msg) msg.textContent = `Added “${name}”. Sort it on Organize.`;
+  if (msg) msg.textContent = kind === 'note' ? `Noted “${first}”. It is on Organize, under Notes.` : `Added “${first}”. Sort it on Organize.`;
   inp.focus();
 }
 

@@ -10,6 +10,7 @@ import { deps } from './deps.js';
 import { stampChanges, markClean, pruneTombstones, setDirty } from './merge.js';
 import { normalizeErrands } from './agent-core.js';
 import { applyDevelopPayload } from './develop.js';
+import { normalizeNotes } from './notes.js';
 
 export function save() {
   const changed = stampChanges(getPersistPayload());
@@ -31,11 +32,13 @@ export function save() {
 export function getPersistPayload() {
   return {
     // v18: tasks carry createdAt and outcome.length (both optional; normalizeTask fills absent as unknown).
-    version: 18,
+    // v19: notes, loose texts with an optional project (absent = none).
+    version: 19,
     updatedAt: new Date().toISOString(),
     settingsUpdatedAt: state.settingsUpdatedAt || null,
     tombstones: state.tombstones || [],
     tasks: state.tasks,
+    notes: state.notes || [],
     groups: state.groups,
     groupCounter: state.groupCounter,
     schedule: state.schedule,
@@ -63,6 +66,8 @@ export function applyPersistPayload(d) {
   if (!d || typeof d !== 'object') return;
   // v3 → v4: ensure status/reviewAt/domain on tasks (normalizeTask handles defaults)
   state.tasks = (d.tasks || []).map(normalizeTask);
+  // v18 → v19: notes (js/notes.js); absent = none.
+  state.notes = normalizeNotes(d.notes);
   state.groups = normalizeGroups(d.groups);
   state.groupCounter = d.groupCounter || 0;
   state.schedule = d.schedule || [];

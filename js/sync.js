@@ -166,8 +166,16 @@ function applyPayloadAndRender(payload) {
   });
 }
 
+export const NEWER_DATA_MSG = 'Your data was saved by a newer version of the app. Reload this page to update it; nothing here was saved over it.';
+/** An older app would drop what it doesn't know, so it must never write over newer data. */
+function refuseNewer(res) {
+  if (res.payload && Number(res.payload.version) > getPersistPayload().version) throw NEWER_DATA_MSG;
+  return res;
+}
+
 /** GET data.json → { sha, payload }. sha is null when the file does not exist yet. */
-function fetchRemote(c) {
+function fetchRemote(c) { return fetchRemoteRaw(c).then(refuseNewer); }
+function fetchRemoteRaw(c) {
   return ghApi(c, 'GET').then(r => {
     if (r.status === 404) return { sha: null, payload: null };
     if (!r.ok) throw r.status;
@@ -239,6 +247,7 @@ export function ghPull() {
     state.syncGate = 'blocked';
     setSyncMsg(pullErrorMessage(typeof e === 'number' ? 'GitHub error ' + e : e), 'err');
     refreshSyncStatus();
+    if (e === NEWER_DATA_MSG) setSyncStatus('Reload to update the app');
     return { ok: false, reason: e };
   });
 }
@@ -292,6 +301,12 @@ export function ghPush(opts, attempt = 0) {
     refreshSyncStatus();
   }).catch(e => {
     state.ghSaving = false;
+    if (e === NEWER_DATA_MSG) {
+      state.syncGate = 'blocked';
+      setSyncMsg(NEWER_DATA_MSG, 'err');
+      setSyncStatus('Reload to update the app');
+      return;
+    }
     // 409/422: another device saved between our GET and PUT. Merge again once.
     if ((e === 409 || e === 422) && attempt < 2) return ghPush(opts, attempt + 1);
     if (quiet) return;
