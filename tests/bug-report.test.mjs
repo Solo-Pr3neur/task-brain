@@ -51,3 +51,18 @@ test('recorded errors are redacted, repeats are counted, and only the last few a
   assert.equal(list.length, 8);
   assert.equal(list.at(-1).msg, 'error 19');
 });
+
+test('the email carries the context, stays short, and points to Copy report when errors do not fit', async () => {
+  const { buildMailto, buildReportText, REPORT_EMAIL } = await import('../js/bug-report.js');
+  const body = link => new URL(link).searchParams.get('body');
+  const link = buildMailto(ctx);
+  assert.ok(link.startsWith(`mailto:${REPORT_EMAIL}?subject=Shijin%3A%20Act`));
+  assert.ok(!link.split('?')[1].includes('+'), 'spaces are %20: mail apps show a + as it is');
+  assert.ok(body(link).includes('09:15:02 TypeError: x is undefined (×2)'));
+  const long = n => Array.from({ length: n }, (_, i) => ({ at: '10:00:00', msg: `${i}:${'é'.repeat(290)}`, n: 1 }));
+  const big = buildMailto({ ...ctx, errors: long(8) });
+  assert.ok(big.length <= 1950, String(big.length));
+  assert.match(body(big), /see "Copy report"/);
+  assert.equal(buildReportText({ ...ctx, errors: long(8) }).match(/10:00:00/g).length, 8);
+  assert.match(body(buildMailto({ ...ctx, errors: [] })), /Recent errors: none/);
+});

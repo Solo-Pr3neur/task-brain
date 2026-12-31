@@ -9,7 +9,7 @@
   <title>Day Planner</title>
   <!-- Before the first paint, so a picked theme doesn't flash (js/theme.js). -->
   <script>try { const t = localStorage.getItem('tb-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}</script>
-  <link rel="stylesheet" href="styles.css?v=20261231c" />
+  <link rel="stylesheet" href="styles.css?v=20261231d" />
 </head>
 <body class="plan-active">
 <div id="app">
@@ -241,15 +241,26 @@
     <p class="quick-msg" id="quick-msg" role="status"></p>
   </div>
 
+  <div id="report-box" class="quick-add report-box" popover role="dialog" aria-labelledby="report-title">
+    <h3 id="report-title">Report a problem</h3>
+    <p>Your mail app opens with the app version, browser and last errors filled in. Nothing from your plan is added.</p>
+    <div class="report-actions">
+      <a id="report-email" class="btn primary" href="mailto:shijin@anastasov.eu">Write an email</a>
+      <button type="button" id="report-copy" class="btn">Copy report</button>
+    </div>
+    <p>To <strong>shijin@anastasov.eu</strong>, or as a <a id="report-github" href="https://github.com/Solo-Pr3neur/task-brain/issues/new" target="_blank" rel="noopener">GitHub issue</a>, which everyone can read.</p>
+    <p class="quick-msg" id="report-msg" role="status"></p>
+  </div>
+
   <footer class="app-footer">
     <span id="sync-status" class="sync-status" aria-live="polite"></span>
     <button type="button" id="theme-toggle" class="report-bug theme-toggle" data-click="cycleTheme" title="Auto follows the device">Theme: auto</button>
-    <a id="report-bug" class="report-bug" href="https://github.com/Solo-Pr3neur/task-brain/issues/new" target="_blank" rel="noopener">Report a bug</a>
+    <button type="button" class="report-bug theme-toggle" popovertarget="report-box">Report a problem</button>
     <a class="report-bug" href="https://github.com/Solo-Pr3neur/task-brain" target="_blank" rel="noopener">Source (AGPL-3.0)</a>
   </footer>
 </div>
 
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
-<script type="module" src="js/app.js?v=20261231c"></script>
+<script type="module" src="js/app.js?v=20261231d"></script>
 </body>
 </html>

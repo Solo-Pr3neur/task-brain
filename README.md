@@ -95,7 +95,7 @@ The live app (GitHub Pages) only changes when a PR merges to `main`. To try chan
 
 ## Bug reports (pr-goblin)
 
-**Report a bug** in the footer opens a prefilled issue on this repo: the view, app version, site, browser, viewport and the last few error messages (tokens, repo names, query strings and emails taken out). Nothing from `data.json`. This repo is public, so read it before submitting. For the owner the issue gets the `goblin` label; GitHub drops the label for anyone else.
+**Report a problem** in the footer writes an email with the view, app version, site, browser, viewport and the last few error messages filled in (tokens, repo names, query strings and email addresses are removed), copies the same text, or opens a public GitHub issue. Nothing from your plan is added, and nothing is sent until you send it.
 
 `.github/workflows/goblin.yml` runs [pr-goblin](https://github.com/Solo-Pr3neur/pr-goblin) every 15 minutes once it is on `main`: for each open `goblin` issue opened by the owner it runs Claude Code and opens a PR into `staging`. It never merges. It is off until the repo variable `GOBLIN_ENABLED` is `true`, and needs a GitHub App (`GOBLIN_APP_ID` / `GOBLIN_APP_PRIVATE_KEY`) plus a Claude credential, listed at the top of that file. `tests.yml` runs the tests on every push and PR to `staging` and `main`.
 
