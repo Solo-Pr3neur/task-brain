@@ -10,6 +10,7 @@ import { addCustomDomain } from './domains.js';
 import { linesToNames } from './quick-add.js';
 import { getPersistPayload } from './storage.js';
 import { markClean } from './merge.js';
+import { boxOn } from './box-sync.js';
 import { defaultDomains, domainKey } from './upgrade.js';
 
 const LS_OPEN = 'tb-start-open';
@@ -32,7 +33,7 @@ const wasOpen = () => { try { return localStorage.getItem(LS_OPEN) === '1'; } ca
 /** Open for a new plan, and again when the tab was closed halfway. Never on a device that syncs or has tasks. */
 export function maybeStart(isNew) {
   const own = state.tasks.some(t => !t.developReflection) || (state.notes || []).length;
-  if ((!isNew && !wasOpen()) || own || (deps.ghConnected && deps.ghConnected())) { flag(false); return; }
+  if ((!isNew && !wasOpen()) || own || (deps.ghConnected && deps.ghConnected()) || boxOn()) { flag(false); return; }
   const el = box();
   if (!el || typeof el.showModal !== 'function') return;
   answers = freshAnswers();

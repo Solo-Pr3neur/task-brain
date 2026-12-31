@@ -66,3 +66,7 @@ test('the email carries the context, stays short, and points to Copy report when
   assert.equal(buildReportText({ ...ctx, errors: long(8) }).match(/10:00:00/g).length, 8);
   assert.match(body(buildMailto({ ...ctx, errors: [] })), /Recent errors: none/);
 });
+
+test('a recovery code or key never gets into a report', () => {
+  assert.equal(redact('x 01234-56789-ABCDE-FGHJK-MNPQR-S3T5B y ' + 'ab'.repeat(32)), 'x [code] y [key]');
+});

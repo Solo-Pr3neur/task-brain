@@ -138,7 +138,8 @@ test('seal and open; the same plan never gives the same file', async () => {
 test('nothing readable is left in the file', async () => {
   const { key } = await keysFromCode(CODE);
   const text = Buffer.from(await sealPlan(key, 1, PLAN)).toString('latin1');
-  assert.ok(!text.includes('tasks') && !text.includes('\x1f\x8b'));
+  // gzip's first three bytes: two alone turn up by chance in random bytes about once in 50 runs.
+  assert.ok(!text.includes('tasks') && !text.includes('\x1f\x8b\x08'));
 });
 
 test('another code does not open it', async () => {
