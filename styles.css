@@ -1575,6 +1575,8 @@ body.plan-active .quick-add-btn { display: none; }
   background: var(--card); border: 0.5px solid var(--border-md);
   border-radius: var(--radius-lg); padding: 14px 16px; margin-bottom: 1.25rem;
 }
+/* Act fills the screen and doesn't scroll, so there the panel scrolls itself. */
+body.dashboard-active .sync-panel { flex: 0 0 auto; max-height: 60vh; max-height: 60dvh; overflow-y: auto; }
 .sync-panel h3 { font-size: 13px; font-weight: 600; margin-bottom: 6px; }
 .sync-hint { font-size: 12px; color: var(--txt2); line-height: 1.45; margin: 6px 0 10px; }
 .sync-grid {
@@ -1587,6 +1589,9 @@ body.plan-active .quick-add-btn { display: none; }
   border: 0.5px solid var(--border-md); border-radius: var(--radius); color: var(--txt);
 }
 .sync-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.copy-box { margin-top: 10px; font-size: 13px; }
+.copy-box p { margin-bottom: 8px; max-width: 75ch; }
+.sync-panel h3:not(:first-child) { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); }
 .sync-msg { font-size: 12px; color: var(--txt2); margin-top: 8px; min-height: 1.2em; }
 .sync-msg.err { color: var(--accent); }
 .sync-msg.ok { color: #1D9E75; }
@@ -1596,7 +1601,8 @@ body.plan-active .quick-add-btn { display: none; }
 body.dashboard-active .app-footer { padding: 6px 0 0; }
 .sync-status { margin: 0; font-size: 12px; color: var(--txt2); }
 .report-bug { margin-left: 10px; font-size: 12px; color: var(--txt2); text-decoration: none; }
-.theme-toggle { font-family: inherit; padding: 0; border: 0; background: none; cursor: pointer; }
+.theme-toggle { font-family: inherit; border: 0; background: none; cursor: pointer; }
+.app-footer .report-bug { display: inline-block; min-height: 26px; padding: 4px 2px; }
 .report-bug:hover, .report-bug:focus-visible { color: var(--txt); text-decoration: underline; }
 .sync-status:empty + .report-bug { margin-left: 0; }
 
