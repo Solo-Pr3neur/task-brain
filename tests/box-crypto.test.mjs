@@ -1,8 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createCipheriv, createHash } from 'node:crypto';
+import { gzipSync } from 'node:zlib';
 import {
-  newCode, readCode, keysFromCode, boxIdFromToken, paddedSize, sealPlan, openPlan, markOf, compareMarks,
+  supported, newCode, readCode, keysFromCode, boxIdFromToken, paddedSize, sealPlan, openPlan, markOf, compareMarks,
 } from '../js/box-crypto.js';
 
 // Expected values were worked out separately in Python (hmac, hashlib, cryptography), not by this module.
@@ -27,6 +28,20 @@ function fixedPlain(length = PACKED.length / 2) {
   plain.writeUInt32BE(length);
   Buffer.from(PACKED, 'hex').copy(plain, 4);
   return plain;
+}
+/** Any JSON, sealed with the fixed key without the module's own checks. */
+function fileOf(value) {
+  const packed = gzipSync(JSON.stringify(value));
+  const plain = Buffer.alloc(4096);
+  plain.writeUInt32BE(packed.length);
+  packed.copy(plain, 4);
+  return fileWith(plain);
+}
+/** Run with chosen "random" bytes 0, 1, 2 … */
+async function withFixedRandom(run) {
+  const real = crypto.getRandomValues;
+  crypto.getRandomValues = a => { a.forEach((_, i) => { a[i] = i; }); return a; };
+  try { return await run(); } finally { crypto.getRandomValues = real; }
 }
 const code = c => e => e.name === 'BoxError' && e.code === c;
 
@@ -57,6 +72,7 @@ test('typing a code: case, spaces, dashes and look-alikes are forgiven', async (
   assert.equal(await readCode(` ${CODE.toLowerCase().replaceAll('-', ' ')}\n`), CODE);
   assert.equal(await readCode(CODE.replaceAll('-', '–')), CODE);
   assert.equal(await readCode(CODE.replace('01', 'oL')), CODE);
+  assert.equal(await readCode('\u200e' + CODE.replaceAll('-', '\u2212') + '\u200b\u00ad'), CODE);
 });
 
 test('typing errors are caught: every single wrong character and every swapped pair', async () => {
@@ -76,14 +92,45 @@ test('typing errors are caught: every single wrong character and every swapped p
 });
 
 test('an error never repeats what was typed', async () => {
-  await assert.rejects(readCode('SECRET-THING'), e => !/SECRET|THING/i.test(e.message));
+  const long = CODE.replaceAll('-', '');
+  for (const typed of ['SECRET-THING', '1' + long.slice(1), long.replace('A', '!')]) {
+    await assert.rejects(readCode(typed), e => {
+      const chars = typed.replaceAll('-', '');
+      for (let i = 0; i + 4 <= chars.length; i++) assert.ok(!e.message.toUpperCase().includes(chars.slice(i, i + 4)));
+      return e.code === 'bad-code';
+    });
+  }
+});
+
+test('every random byte is used, in the code and in the nonce', async () => {
+  // Bytes 0-25 are the first 26 letters of the alphabet: exactly the fixed code.
+  assert.equal(await withFixedRandom(newCode), CODE);
+  const { key } = await keysFromCode(CODE);
+  const file = await withFixedRandom(() => sealPlan(key, 7, PLAN));
+  assert.deepEqual([...file.slice(4, 16)], [...Array(12).keys()]);
+});
+
+test('a browser that is too old is told so, and the code is not blamed', async () => {
+  const { key } = await keysFromCode(CODE);
+  const file = await sealPlan(key, 1, PLAN);
+  assert.equal(supported(), true);
+  for (const name of ['CompressionStream', 'DecompressionStream']) {
+    const real = globalThis[name];
+    globalThis[name] = undefined;
+    try {
+      assert.equal(supported(), false);
+      for (const run of [newCode, () => readCode(CODE), () => sealPlan(key, 1, PLAN), () => openPlan(key, file)]) {
+        await assert.rejects(run(), code('unsupported'));
+      }
+    } finally { globalThis[name] = real; }
+  }
 });
 
 test('seal and open; the same plan never gives the same file', async () => {
   const { key } = await keysFromCode(await newCode());
-  const a = await sealPlan(key, 1, PLAN);
-  const b = await sealPlan(key, 1, PLAN);
-  assert.deepEqual(await openPlan(key, a), { rev: 1, plan: PLAN });
+  const a = await sealPlan(key, 42, PLAN);
+  const b = await sealPlan(key, 42, PLAN);
+  assert.deepEqual(await openPlan(key, a), { rev: 42, plan: PLAN });
   assert.notDeepEqual(a.slice(4, 16), b.slice(4, 16), 'nonce');
   assert.notDeepEqual(a.slice(16), b.slice(16));
 });
@@ -127,10 +174,15 @@ test('an unknown format version is named as such, and the version is authenticat
   await assert.rejects(openPlan(key, relabelled), code('cannot-open'));
 });
 
-test('odd insides made with the right key are refused, not half read', async () => {
+test('a file that opens but holds no plan is refused, and the code is not blamed', async () => {
   const { key } = await keysFromCode(CODE);
   for (const length of [0, 10, 5000, 0xffffffff]) {
-    await assert.rejects(openPlan(key, fileWith(fixedPlain(length))), code('cannot-open'));
+    await assert.rejects(openPlan(key, fileWith(fixedPlain(length))), code('bad-contents'));
+  }
+  await assert.rejects(openPlan(key, fileWith(Buffer.alloc(2))), code('bad-contents'));
+  assert.equal((await openPlan(key, fileOf({ rev: 1, plan: {} }))).rev, 1);
+  for (const inside of [{ rev: 0, plan: {} }, { rev: '1', plan: {} }, { plan: {} }, { rev: 1 }, { rev: 1, plan: [] }, { rev: 1, plan: null }, null, 3]) {
+    await assert.rejects(openPlan(key, fileOf(inside)), code('bad-contents'));
   }
 });
 
@@ -138,6 +190,10 @@ test('only a plan with a real save number can be sealed', async () => {
   const { key } = await keysFromCode(CODE);
   for (const rev of [0, -1, 1.5, NaN, undefined, '1', 2 ** 53]) await assert.rejects(sealPlan(key, rev, PLAN), code('bad-input'));
   for (const plan of [null, undefined, [], 'x']) await assert.rejects(sealPlan(key, 1, plan), code('bad-input'));
+  const loop = {};
+  loop.self = loop;
+  await assert.rejects(sealPlan(key, 1, loop), code('bad-input'));
+  await assert.rejects(openPlan(key, (await sealPlan(key, 1, PLAN)).buffer), code('bad-input'));
 });
 
 test('a large plan survives and shrinks', async () => {
@@ -159,6 +215,11 @@ test('sizes come in steps: at most an eighth extra once past the smallest steps'
     assert.ok(p >= n && p <= n * 1.125, `${n} -> ${p}`);
   }
   const { key } = await keysFromCode(CODE);
+  // crypto gives at most 64 KiB a call; four of them land where the steps are 16 or 32 KiB.
+  const noise = Array.from({ length: 4 }, () => Buffer.from(crypto.getRandomValues(new Uint8Array(50000))).toString('hex')).join('');
+  const big = await sealPlan(key, 1, { noise });
+  const inside = big.length - 4 - 12 - 16;
+  assert.ok(inside > 200000 && inside % 16384 === 0, String(inside));
   const one = await sealPlan(key, 1, PLAN);
   const two = await sealPlan(key, 2, { ...PLAN, tasks: [...PLAN.tasks, { id: 'b', name: 'Second' }] });
   assert.equal(one.length, two.length);

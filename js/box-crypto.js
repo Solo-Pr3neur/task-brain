@@ -9,7 +9,6 @@ const MAGIC = [0x53, 0x4a, 0x42]; // "SJB"
 const FORMAT = 1;
 const HEADER_BYTES = 4;
 const NONCE_BYTES = 12;
-const TAG_BYTES = 16;
 const LENGTH_BYTES = 4;
 const MIN_STEP = 4096;
 
@@ -20,8 +19,18 @@ export class BoxError extends Error {
   constructor(code, message) {
     super(message);
     this.name = 'BoxError';
-    this.code = code; // 'bad-code' | 'not-a-box' | 'newer-format' | 'cannot-open' | 'bad-input'
+    // 'unsupported' this browser is too old · 'bad-code' · 'bad-input' a mistake in the calling code
+    // 'not-a-box' · 'newer-format' · 'cannot-open' wrong code or damaged · 'bad-contents' opened, but not a plan
+    this.code = code;
   }
+}
+
+/** Ask this before making or showing a code: Safari needs 16.4, Firefox 113, and the page must be on https. */
+export function supported() {
+  return !!globalThis.crypto?.subtle && typeof CompressionStream === 'function' && typeof DecompressionStream === 'function';
+}
+function needSupport() {
+  if (!supported()) throw new BoxError('unsupported', 'This browser is too old for encrypted sync.');
 }
 
 async function sha256(bytes) {
@@ -45,13 +54,15 @@ function group(chars) {
 
 /** A new code: 30 characters in six groups of five. */
 export async function newCode() {
+  needSupport();
   const secret = Array.from(crypto.getRandomValues(new Uint8Array(SECRET_CHARS)), b => ALPHABET[b & 31]).join('');
   return group(secret + await checkChars(secret));
 }
 
-/** What someone typed → the code as we write it. Forgives case, spaces, dashes, and O/0, I/L/1. */
+/** What someone typed → the code as we write it. Forgives case, spaces, dashes, invisible characters, and O/0, I/L/1. */
 export async function readCode(typed) {
-  const chars = String(typed ?? '').toUpperCase().replace(/[\s\p{Pd}]/gu, '').replace(/O/g, '0').replace(/[IL]/g, '1');
+  needSupport();
+  const chars = String(typed ?? '').toUpperCase().replace(/[\s\p{Pd}\p{Cf}\u2212]/gu, '').replace(/O/g, '0').replace(/[IL]/g, '1');
   if (chars.length !== SECRET_CHARS + CHECK_CHARS) throw new BoxError('bad-code', 'The code has the wrong length.');
   if ([...chars].some(c => !ALPHABET.includes(c))) throw new BoxError('bad-code', 'The code has a character that is never used.');
   if (await checkChars(chars.slice(0, SECRET_CHARS)) !== chars.slice(SECRET_CHARS)) {
@@ -97,8 +108,11 @@ const isPlan = p => !!p && typeof p === 'object' && !Array.isArray(p);
 
 /** Plan and its save number → bytes for the server. Every call draws a new nonce. */
 export async function sealPlan(key, rev, plan) {
+  needSupport();
   if (!isRev(rev) || !isPlan(plan)) throw new BoxError('bad-input', 'Nothing valid to seal.');
-  const packed = await pipe(utf8(JSON.stringify({ rev, plan })), new CompressionStream('gzip'));
+  let json;
+  try { json = JSON.stringify({ rev, plan }); } catch (e) { throw new BoxError('bad-input', 'The plan can not be written as JSON.'); }
+  const packed = await pipe(utf8(json), new CompressionStream('gzip'));
   const plain = new Uint8Array(paddedSize(LENGTH_BYTES + packed.length));
   new DataView(plain.buffer).setUint32(0, packed.length);
   plain.set(packed, LENGTH_BYTES);
@@ -115,39 +129,44 @@ export async function sealPlan(key, rev, plan) {
 
 /** Bytes from the server → { rev, plan }. Throws a BoxError; never returns part of a plan. */
 export async function openPlan(key, file) {
-  if (!(file instanceof Uint8Array) || file.length < HEADER_BYTES || MAGIC.some((b, i) => file[i] !== b)) {
+  needSupport();
+  if (!(file instanceof Uint8Array)) throw new BoxError('bad-input', 'The file must be a Uint8Array.');
+  if (file.length < HEADER_BYTES || MAGIC.some((b, i) => file[i] !== b)) {
     throw new BoxError('not-a-box', 'This is not a sealed Shijin file.');
   }
   if (file[3] !== FORMAT) throw new BoxError('newer-format', `Unknown file format ${file[3]}.`);
-  const cannotOpen = () => new BoxError('cannot-open', 'Wrong code, or the file was changed or cut off.');
-  if (file.length < HEADER_BYTES + NONCE_BYTES + TAG_BYTES + LENGTH_BYTES) throw cannotOpen();
+  let plain;
   try {
-    const plain = new Uint8Array(await crypto.subtle.decrypt(
+    plain = new Uint8Array(await crypto.subtle.decrypt(
       { name: 'AES-GCM', iv: file.slice(HEADER_BYTES, HEADER_BYTES + NONCE_BYTES), additionalData: file.slice(0, HEADER_BYTES) },
       key, file.slice(HEADER_BYTES + NONCE_BYTES),
     ));
-    const length = new DataView(plain.buffer).getUint32(0);
-    if (length > plain.length - LENGTH_BYTES) throw cannotOpen();
-    const text = await pipe(plain.slice(LENGTH_BYTES, LENGTH_BYTES + length), new DecompressionStream('gzip'));
-    const { rev, plan } = JSON.parse(new TextDecoder().decode(text));
-    if (!isRev(rev) || !isPlan(plan)) throw cannotOpen();
-    return { rev, plan };
   } catch (e) {
-    throw cannotOpen();
+    throw new BoxError('cannot-open', 'Wrong code, or the file was changed or cut off.');
   }
+  // From here on the code was right: whatever goes wrong must not be blamed on it.
+  let inside;
+  try {
+    const length = new DataView(plain.buffer).getUint32(0);
+    const text = await pipe(plain.slice(LENGTH_BYTES, LENGTH_BYTES + length), new DecompressionStream('gzip'));
+    inside = JSON.parse(new TextDecoder().decode(text));
+  } catch (e) { /* handled below */ }
+  if (!isRev(inside?.rev) || !isPlan(inside.plan)) throw new BoxError('bad-contents', 'The file opened, but holds no readable plan.');
+  return { rev: inside.rev, plan: inside.plan };
 }
 
 /* ---------- old copies ---------- */
 
-/** What a device remembers about the last file it read or wrote: { rev, print }. */
+/** What a device remembers about the newest file it has fully taken in or saved: { rev, print }. */
 export async function markOf(file, rev) {
   return { rev, print: hex(await sha256(file)) };
 }
 
 /**
- * Compare what the server returned with what this device remembers.
+ * Compare what the server returned with what this device remembers, to know what to tell the user.
  * 'first' nothing to compare with · 'same' · 'newer' · 'old' an earlier copy came back ·
- * 'split' the same save number with other contents. After 'old' or 'split': merge, never replace.
+ * 'split' the same save number with other contents.
+ * 'newer' does not prove that the file was built on this device's last save: always merge, never replace.
  */
 export function compareMarks(remembered, received) {
   if (!remembered) return 'first';

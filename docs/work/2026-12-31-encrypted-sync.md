@@ -67,31 +67,54 @@ Inside: length (4 bytes) · gzip of `{ rev, plan }` · zeros.
   small edits. The server still sees roughly how big a plan is.
 - **Version:** another format version gives its own error ("reload to update"). A new format also gets new labels
   for its keys. The plan's own `version` is inside; the `refuseNewer` rule must be applied after opening.
-- A wrong code and a damaged file give the same error; GCM can't tell them apart.
+- A wrong code and a damaged file give the same error; GCM can't tell them apart. A file that opens but holds no
+  plan, and a browser that is too old, have errors of their own, so nobody doubts a good code.
+- **Browsers:** Safari and iOS from 16.4, Firefox from 113. The app asks `supported()` before it makes or shows a code.
 
 **What the server can still do**
 
 | It can | Can the app tell? |
 |---|---|
 | See the size step, times, IP addresses, and which requests belong to one box | No. The privacy text says so |
-| Refuse service, or lose or delete the box | Yes. A device that has synced before must ask, not start afresh |
-| Hand back an old copy | Yes, on a device that has seen a newer one. A device that joins now can't tell |
-| Show two devices different histories | Partly: when one of them sees the same number with other contents, or a lower one |
-| Change or make up contents | Yes, the file doesn't open |
+| Refuse service, or lose or delete the box | Yes, on a device that has synced before. A joining device can't tell it from another code |
+| Hand back an old copy | Yes, on a device that has seen a newer one. A joining device can't tell |
+| Hold back updates, so everything looks unchanged | No. The app can only show when the last change arrived |
+| Show two devices different histories | Partly: only when a device gets a lower number, or the same number with other contents |
+| Change or make up contents | Yes, the file doesn't open. By changing the version byte it can cause "may need an update" |
 
-Each file holds a save number, `rev`: one higher than the highest this device has seen. A device remembers the
-number and a hash of the last file it read or wrote (`markOf`, `compareMarks`).
+Someone with the access token (not the code) could download the encrypted file, put an old one back, overwrite it or
+delete it, but not read or write a plan. The token can't be changed without a new code.
+
+Each file holds a save number, `rev`: one higher than the highest this device has seen. A device remembers the number
+and a hash of the newest file it has fully taken in or saved (`markOf`, `compareMarks`).
 
 **Rules for connecting the app (slice 4)**
-- After `old` or `split`: always merge, never replace, even without unsaved edits (`ghPull` replaces in that case).
-  Then save with a number above the highest one seen, and tell the user.
+- **Always merge what arrives,** also without unsaved edits and also after `newer`. A higher number doesn't prove that
+  the file contains this device's last save: after a restored backup, or with a dishonest server, replacing would
+  lose edits silently. (`ghPull` replaces in that case; box sync must not.)
+- After `old` or `split`: merge, save with a number above the highest one seen, and tell the user.
+- Merging forgets deletions after 90 days. A device that was away longer, and has no unsaved edits, takes the box's
+  plan instead and keeps its own as an undo copy. With unsaved edits it merges, and says that deleted tasks may return.
+- **The remembered number never goes down.** It changes only after a confirmed save, or after a received plan is
+  merged and stored. After a lost answer, fetch again; finding one's own file as `newer` is harmless.
+- A box that exists but doesn't open is never treated as empty: saving stops. For `cannot-open` and `bad-contents` the
+  user can choose "replace it with the plan on this device".
 - Only "start syncing" creates a box. A device that has synced before and finds no box asks what to do, so a deleted
   box doesn't come back by itself.
 - "Delete my data" ends the code. Syncing again makes a new one.
-- The code has to stay on the device to be shown again, so anyone who can use the unlocked device, and any script
-  that gets into the page, can read it. A lost device means a new code and a new box.
-- The page itself comes from our host: whoever controls that could serve code that reads plans. Encryption
-  protects against the sync server, not against a changed app. The privacy text must not promise more.
+- **Lost device:** make a new code and box, delete the old box, and join every other device again. One device can't be
+  removed on its own, and the plan already on the lost one stays readable there.
+- The code stays on the device so it can be shown again. Anyone who can use the unlocked device can read it, and so
+  can any script in the page. That includes SheetJS, which `index.html` loads from `cdn.sheetjs.com` without an
+  integrity check: **pin it or host it ourselves before the code is stored in the app.**
+- The page itself comes from our host: whoever controls that could serve code that reads plans. Encryption protects
+  against the sync server, not against a changed app. The privacy text must not promise more.
+- Staging and the published site use separate servers and storage, so a real code can't reach a real box from staging.
+- QR code: plain text or a URL fragment, never a URL path or query, which would be sent to the host.
+- `refuseNewer` applies after opening, as for GitHub.
+
+**Review:** Claude Opus, 31 Dec 2026: sound, with fixes, all made here or written as rules above. Neon had no quota
+left; it reviews the module before release.
 
 ## Slices
 1. **Save a copy / Load a copy.** Done (#58): `js/copy.js`.
