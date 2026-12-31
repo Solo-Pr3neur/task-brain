@@ -49,13 +49,18 @@
   <div id="phase-plan" class="phase active">
     <div class="input-area">
       <div class="organize-toolbar">
+        <div class="import-week-pick" role="group" aria-label="Week the import goes to">
+          <button type="button" class="btn" data-click="importWeekStep" data-args='[-1]' aria-label="Week before">‹</button>
+          <span id="import-week" aria-live="polite"></span>
+          <button type="button" class="btn" data-click="importWeekStep" data-args='[1]' aria-label="Week after">›</button>
+        </div>
         <div class="organize-actions">
           <button class="btn" data-click="toggleBulk">Bulk add</button>
           <label class="btn file-btn">
             Import plan
             <input type="file" id="week-plan-file" accept=".json,.csv,.xlsx,.xls" hidden data-change="importWeeklyPlanFile" data-change-args='["$el"]' />
           </label>
-          <button class="btn" data-click="exportWeekReview" title="Markdown review of last week: done, slipped, still open. Add it to the planning conversation.">Export review</button>
+          <button class="btn" data-click="exportWeekReview" title="Markdown review of the week before the one shown: done, slipped, still open. Add it to the planning conversation.">Export review</button>
         </div>
       </div>
       <div class="input-row add-row">

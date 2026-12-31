@@ -47,6 +47,10 @@ export function dashEditKey(e) {
 export function dashEditAllFields() {
   const id = state.dashEditId;
   if (sheetDirty()) saveDashEdit(); else closeDashEdit();
+  openFullCard(id);
+}
+
+export function openFullCard(id) {
   if (!state.tasks.some(t => t.id === id)) return;
   state.planEditId = id;
   state.planEditBack = 'dashboard';

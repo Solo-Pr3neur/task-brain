@@ -10,7 +10,7 @@ import {
 import { createGroup, addTaskToGroup, applyGroupSchedule, listGroups, ensureGroups } from './groups.js';
 import { deps } from './deps.js';
 import { placeInInterval, weekdayNameFromYmd, stampActivityFromBlock, DAY_INTERVALS } from './blocks.js';
-import { renderImportHealth } from './import-plan.js';
+import { renderImportHealth, renderImportWeek } from './import-plan.js';
 import { singleCardHTML, commitSchedule, decidedFields } from './plan-card.js';
 import { ensureSubtasks, takeFocusSubtaskId } from './plan-subtasks.js';
 import { act } from './actions.js';
@@ -30,6 +30,7 @@ export { planMoreToggle, planStartBlocking, planDelegateVia, planPickAssignee } 
 export {
   importWeeklyPlanFile,
   renderImportHealth,
+  importWeekStep,
   importWeeklyPlanRows,
   importWeeklyPlanJson,
   parseCsvText,
@@ -426,6 +427,7 @@ export function renderPlan() {
   renderSomedayPanel();
   renderMergePanel();
   renderImportHealth();
+  renderImportWeek();
   const batches = document.getElementById('plan-batches');
   if (batches) {
     const gs = listGroups();

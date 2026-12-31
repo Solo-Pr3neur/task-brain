@@ -5,7 +5,7 @@
 import { defaultImportMonday, csvRowsToItems, IMPORT_FIELDS, parseCsvText } from './import-rows.js';
 import { showImportReport } from './import-report.js';
 import { validateAndBuildItems } from './import-validate.js';
-import { parseYmd, mondayOnOrBefore, state, uid, formatYmd, esc } from './state.js';
+import { parseYmd, addDaysLocal, mondayOnOrBefore, state, uid, formatYmd, esc } from './state.js';
 import { ensureProjectsMigrated } from './projects.js';
 import { deps } from './deps.js';
 import { findSimilar } from './similar.js';
@@ -19,7 +19,24 @@ export { validateAndBuildItems } from './import-validate.js';
 export { importDuplicateAction, importReportClose } from './import-report.js';
 
 /** The week a CSV lands in: this week Mon to Thu, next week from Friday. A .json plan names its own week. */
-export function weekMondayForImport() { return defaultImportMonday(); }
+export function weekMondayForImport() { return addDaysLocal(defaultImportMonday(), weekShift * 7); }
+
+/** Weeks away from the default. Never stored, and back to 0 after an import, so it can't go stale. */
+let weekShift = 0;
+
+export function importWeekStep(by) {
+  weekShift = Math.max(-4, Math.min(12, weekShift + by));
+  renderImportWeek();
+}
+
+/** "Week 53 · 28 Dec to 3 Jan": the week a CSV import goes to, and the one after the exported review. */
+export function renderImportWeek() {
+  const el = document.getElementById('import-week');
+  if (!el) return;
+  const mon = weekMondayForImport();
+  const short = d => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  el.textContent = `Week ${Number(isoWeek(mon).slice(-2))} · ${short(mon)} to ${short(addDaysLocal(mon, 6))}`;
+}
 
 /**
  * Review of the week before the import week as Markdown, for the weekly planning conversation:
@@ -74,7 +91,9 @@ export function commitImportedTasks(tasks, reports, monday) {
   try { if (typeof deps.render === 'function') deps.render(); } catch (e) { console.warn('render after import', e); }
   try { if (typeof deps.renderDashboard === 'function') deps.renderDashboard(); } catch (e) { console.warn('dashboard after import', e); }
   showImportReport(document.getElementById('week-plan-msg'), added, reports, monday, dups);
+  weekShift = 0;
   renderImportHealth();
+  renderImportWeek();
   try { if (typeof deps.switchPhase === 'function') deps.switchPhase('plan'); } catch (e) { console.warn('switchPhase after import', e); }
   return added;
 }
