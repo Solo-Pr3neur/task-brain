@@ -33,6 +33,66 @@ sync can share that code and differ only in where the file is and whether it is 
 - **The server can still see:** that a box exists, its size, when it changes, and the IP address of a request.
   The privacy text has to say so.
 
+## Design: code, keys and file (slice 2)
+Code: `js/box-crypto.js`. WebCrypto only, no DOM or network. Nothing in the app imports it yet.
+
+**The code.** 26 random characters plus 4 check characters, written as six groups of five:
+`01234-56789-ABCDE-FGHJK-MNPQR-S3T5B`.
+- The 26 characters hold 130 random bits, too many to guess, so no slow password hashing is needed.
+- The alphabet is Crockford base32: no I, L, O or U. Lower case, spaces and dashes don't matter, and O, I and L
+  are read as 0, 1 and 1.
+- The check is 20 bits of a hash. It misses about one typing error in a million, and a missed one opens an empty
+  box, never somebody else's.
+
+**Three values from one code** (HKDF-SHA-256, salt `shijin-box/1`):
+
+| Value | Made from | Who sees it |
+|---|---|---|
+| Access token, 256 bits | the code, label `access` | device and server, in a header |
+| Box id, 256 bits | a hash of the access token | device and server |
+| Encryption key, AES-256 | the code, label `encrypt` | the device only |
+
+The server works out the box id from the token it is sent. So it has no permission to store, an id seen in a log
+opens nothing, and nobody can claim a box without its token. Knowing the token doesn't help to find the key or the
+code. One token allows reading, replacing and deleting: every device of one person can do the same things.
+
+**The file.** `SJB` · format version (1 byte) · nonce (12 bytes) · AES-256-GCM output with its 16-byte tag.
+Inside: length (4 bytes) · gzip of `{ rev, plan }` · zeros.
+- **Authenticated:** everything. The first 4 bytes as additional data, the rest by GCM itself. The box id isn't
+  needed there, because every box has its own key.
+- **Nonce:** 12 new random bytes in every `sealPlan` call; callers can't pass one in. A retry must seal again, or
+  resend exactly the same bytes. At a save every two seconds for ten years, the chance of one repeat is about
+  1 in 6 million million.
+- **Size:** padded to eight steps per doubling, at least 4 KiB. That adds at most 1/8 above 32 KiB and hides
+  small edits. The server still sees roughly how big a plan is.
+- **Version:** another format version gives its own error ("reload to update"). A new format also gets new labels
+  for its keys. The plan's own `version` is inside; the `refuseNewer` rule must be applied after opening.
+- A wrong code and a damaged file give the same error; GCM can't tell them apart.
+
+**What the server can still do**
+
+| It can | Can the app tell? |
+|---|---|
+| See the size step, times, IP addresses, and which requests belong to one box | No. The privacy text says so |
+| Refuse service, or lose or delete the box | Yes. A device that has synced before must ask, not start afresh |
+| Hand back an old copy | Yes, on a device that has seen a newer one. A device that joins now can't tell |
+| Show two devices different histories | Partly: when one of them sees the same number with other contents, or a lower one |
+| Change or make up contents | Yes, the file doesn't open |
+
+Each file holds a save number, `rev`: one higher than the highest this device has seen. A device remembers the
+number and a hash of the last file it read or wrote (`markOf`, `compareMarks`).
+
+**Rules for connecting the app (slice 4)**
+- After `old` or `split`: always merge, never replace, even without unsaved edits (`ghPull` replaces in that case).
+  Then save with a number above the highest one seen, and tell the user.
+- Only "start syncing" creates a box. A device that has synced before and finds no box asks what to do, so a deleted
+  box doesn't come back by itself.
+- "Delete my data" ends the code. Syncing again makes a new one.
+- The code has to stay on the device to be shown again, so anyone who can use the unlocked device, and any script
+  that gets into the page, can read it. A lost device means a new code and a new box.
+- The page itself comes from our host: whoever controls that could serve code that reads plans. Encryption
+  protects against the sync server, not against a changed app. The privacy text must not promise more.
+
 ## Slices
 1. **Save a copy / Load a copy.** Done (#58): `js/copy.js`.
 2. **Encryption and code,** as a separate module with fixed test values. Neon (Gemini 4) reviews it before
