@@ -30,13 +30,16 @@ Expected: a RESULT block ending in `server staging: READY`, then `Successfully l
 | If you see | Do this |
 |---|---|
 | `Not logged in to Cloudflare` | Run the block again and finish the login in the browser. Nothing was changed |
-| `server staging: NOT READY` | Don't do step 2. Paste the RESULT block; nobody uses the server yet, so it can stay |
+| `server staging: NOT READY` | Don't do step 2. Check once more, without a login: `node deploy.mjs staging --check` in the same folder. Paste both RESULT blocks; nobody uses the server yet, so it can stay |
 | A question whether to overwrite changes | Answer no and tell me: somebody changed the server elsewhere |
 
 Rollback, only while nobody uses it, because it deletes every box: Cloudflare dashboard → **Workers & Pages** →
 `shijin-box-staging` → **Settings** → **Delete**.
 Tested on fixture: the script against Cloudflare's local runtime (works, refused, EU fails, not logged in). The same
 login and the same way of going online worked in the trial of 31 Dec. Not tested on host.
+
+First run, 31 Dec 2026: online, but the first call to the storage failed (503) and the later ones reached it. The script now
+waits for the storage, says how often it was refused, and tries three boxes instead of one.
 
 **Report back:** paste only the RESULT block.
 
