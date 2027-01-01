@@ -15,6 +15,7 @@ import { supported, newCode, readCode, keysFromCode, sealPlan, openPlan, markOf,
 const LS_CODE = 'tb-box-code';
 /** { rev, print, at }: the newest file this device has taken in or saved, and when it last synced. */
 const LS_MARK = 'tb-box-mark';
+const LS_WARNING = 'tb-box-warning';
 /** Set while a new box still has to be made. Only then may a missing box be created. */
 const LS_NEW = 'tb-box-new';
 const SEND_AFTER = 3000;
@@ -41,7 +42,8 @@ export function boxServer(host = typeof location !== 'undefined' ? location.host
  * phase: 'off' · 'ready' · 'busy' · 'waiting' (will try again) · and those that need the user:
  * 'gone' no box any more · 'damaged' it doesn't open · 'update' this app is too old · 'away' gone too long · 'full'
  */
-export const box = { phase: 'off', note: '', warning: '', onChange() {} };
+/** `took`: the other plan took the place of what was here, so Undo can be offered. */
+export const box = { phase: 'off', note: '', warning: '', took: false, onChange() {} };
 function set(phase, note = '') {
   box.phase = phase;
   box.note = note;
@@ -54,6 +56,19 @@ export const boxCode = () => lsGet(LS_CODE);
 export const boxOn = () => !!(boxServer() && boxCode());
 function mark() { try { return JSON.parse(lsGet(LS_MARK) || 'null'); } catch (e) { return null; } }
 export const boxSyncedAt = () => mark()?.at || '';
+
+/** A warning stays, also after a reload, until the user has seen it. */
+function warn(text) {
+  box.warning = text;
+  try { localStorage.setItem(LS_WARNING, text); } catch (e) {}
+}
+export function boxLoadWarning() { box.warning = lsGet(LS_WARNING) || ''; }
+export function boxSeen() {
+  box.warning = '';
+  lsDel(LS_WARNING);
+  box.onChange();
+  refreshSyncStatus();
+}
 
 /** Unlike lsSet this says when it fails: a code that isn't kept would be lost. */
 function keep(k, v) {
@@ -69,8 +84,11 @@ function keepMark({ rev, print }) {
 
 let keysFor = { code: '', keys: null };
 async function keys(code = boxCode()) {
-  if (keysFor.code !== code) keysFor = { code, keys: await keysFromCode(code) };
-  return { ...keysFor.keys, code };
+  if (keysFor.code === code) return { ...keysFor.keys, code };
+  const made = await keysFromCode(code);
+  // Switched off meanwhile: don't keep the keys of a code that was just forgotten.
+  if (code === boxCode()) keysFor = { code, keys: made };
+  return { ...made, code };
 }
 /** Sync was switched off, or to another code, while we waited (here or in another tab): this round must not go on. */
 function stillOurs(k) {
@@ -144,14 +162,16 @@ async function round(choice) {
     }
     let opened;
     try { opened = await openPlan(k.key, got.file); } catch (e) {
-      if (e.code === 'newer-format') return set('update');
-      if (e.code !== 'cannot-open' && e.code !== 'bad-contents') throw e;
       stillOurs(k);
+      if (e.code === 'newer-format') return set('update');
+      // 'not-a-box' too: getBox only lets through what our server has stored.
+      if (!['cannot-open', 'bad-contents', 'not-a-box'].includes(e.code)) throw e;
       if (choice !== 'replace') return set('damaged');
       sentGen = state.editGen || 0;
       if (await putBox(k, got.version, (m?.rev || 0) + 1, getPersistPayload())) return set('ready');
       continue;
     }
+    stillOurs(k);
     const { rev } = opened;
     if (Number(opened.plan.version) > getPersistPayload().version) return set('update');
     // Before merging: a merge takes the newest version number, so an older plan would never be upgraded after it.
@@ -162,10 +182,16 @@ async function round(choice) {
     stillOurs(k);
     const verdict = compareMarks(m, received);
     const suspicious = verdict === 'old' || verdict === 'split';
-    if (suspicious) box.warning = OLD_COPY;
+    if (suspicious) warn(OLD_COPY);
 
     // No await from here to the snapshot for sending: an edit made meanwhile must not slip between them.
-    if (choice === 'take') { rememberBefore(); takeIn(plan); } else {
+    if (choice === 'take') {
+      box.took = state.tasks.length + (state.notes || []).length > 0;
+      rememberBefore();
+      takeIn(plan);
+      // Done. If the save below fails, the next round must not take again: that would undo newer edits and the undo copy.
+      if (pending === 'take') pending = using = 'combine';
+    } else {
       const merged = mergePayloads(getPersistPayload(), plan);
       if (!samePlan(merged, getPersistPayload())) takeIn(merged);
     }
@@ -187,6 +213,8 @@ async function round(choice) {
 let sentGen = 0;
 /** The user's answer, kept until a round got through with it. */
 let pending;
+/** The answer the running round works with. */
+let using;
 let running = null;
 let again = false;
 let timer = null;
@@ -207,7 +235,7 @@ export function boxSync(choice) {
   timer = null;
   const code = boxCode();
   if (choice || !NEEDS_USER.includes(box.phase)) set('busy');
-  const using = pending;
+  using = pending;
   running = round(using).then(() => { if (pending === using) pending = undefined; }).catch(e => {
     if (boxCode() !== code) return;
     console.warn('Encrypted sync:', e.name, e.status || '');
@@ -270,6 +298,8 @@ export function boxStop() {
   lsDel(LS_MARK);
   lsDel(LS_NEW);
   box.warning = '';
+  lsDel(LS_WARNING);
+  box.took = false;
   pending = undefined;
   keysFor = { code: '', keys: null };
   set('off');
@@ -283,19 +313,26 @@ export function boxRetry() {
 
 /** Delete the box. The code ends with it. Throws when the server didn't confirm. */
 export async function boxDelete() {
-  clearTimeout(timer);
   await running;
+  // After the wait: the round that just ended may have planned another one.
+  clearTimeout(timer);
   const res = await call(await keys(), 'DELETE');
   if (res.status !== 204) throw new ServerError(res.status);
   boxStop();
+}
+
+/** What the user has to see, whatever else the footer shows. */
+export function boxNotice() {
+  if (!boxOn()) return '';
+  if (NEEDS_USER.includes(box.phase)) return 'Sync needs you: see Your data';
+  return box.warning ? 'Sync notice: see Your data' : '';
 }
 
 export function boxStatus() {
   if (!boxOn()) return '';
   if (box.phase === 'busy' && !boxSyncedAt()) return 'Syncing…';
   if (box.phase === 'waiting') return 'Not synced yet';
-  if (NEEDS_USER.includes(box.phase)) return 'Sync needs you: see Your data';
-  return 'Synced';
+  return boxNotice() || 'Synced';
 }
 
 /** Startup. Resolves when the first round is done, so nothing is seeded before the plan is here. */
@@ -304,6 +341,8 @@ export function bootBox() {
   if (!supported()) { box.phase = 'off'; box.onChange(); return Promise.resolve(); }
   deps.planChanged = () => { if (boxOn() && !NEEDS_USER.includes(box.phase)) { if (running) again = true; else later(SEND_AFTER); } };
   deps.boxStatus = boxStatus;
+  deps.boxNotice = boxNotice;
+  if (boxOn()) boxLoadWarning();
   document.addEventListener('visibilitychange', () => {
     // Coming back: look for changes. Leaving with something unsent: send it now, a phone may close the page.
     if (!document.hidden || timer) boxSync();

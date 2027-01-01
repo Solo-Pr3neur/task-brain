@@ -17,6 +17,10 @@ export const deps = {
   planChanged() {},
   /** A line about encrypted sync for the footer, or '' when it is off. */
   boxStatus() { return ''; },
+  /** Something about encrypted sync the user has to see, also when the footer shows GitHub sync. */
+  boxNotice() { return ''; },
+  /** The data panel was closed. */
+  dataClosed() {},
   /** After data.json saved: Dojo orders export (js/dojo.js). */
   afterPush() {},
   /** Spaced review handed to Dojo for this learn task? (js/dojo.js) */

@@ -6,6 +6,9 @@ import { supported } from './box-crypto.js';
 import {
   box, boxServer, boxOn, boxCode, boxSyncedAt, boxSync, boxStart, boxFind, boxJoin, boxStop, boxRetry, boxDelete,
 } from './box-sync.js';
+import { deps } from './deps.js';
+
+export { boxSeen } from './box-sync.js';
 
 /** What is open: '' · 'enter' typing a code · 'found' choosing what to do with it · 'stop' · 'delete' */
 let view = '';
@@ -13,7 +16,6 @@ let showCode = false;
 let working = false;
 let message = '';
 let found = null;
-let undo = false;
 
 const root = () => document.getElementById('box-panel');
 const btn = (label, action, main) => `<button type="button" class="btn ${main ? 'primary' : ''}" ${act(action)}${working ? ' aria-disabled="true"' : ''}>${esc(label)}</button>`;
@@ -111,7 +113,7 @@ export function renderBox() {
   say('#box-state', boxOn() && !NEEDS[box.phase] ? statusText() : working ? 'One moment…' : '');
   say('#box-msg', message);
   document.getElementById('box-code-in')?.setAttribute('aria-invalid', String(!!message));
-  const undoHtml = undo ? row(btn('Undo: bring back what was here', 'boxUndo')) : '';
+  const undoHtml = box.took && !working ? row(btn('Undo: bring back what was here', 'boxUndo')) : '';
   const u = el.querySelector('#box-undo');
   if (u.innerHTML !== undoHtml) u.innerHTML = undoHtml;
 }
@@ -148,7 +150,6 @@ function choose(how) {
     if (found) await boxJoin(found.code, how); else await boxSync(how);
     found = null;
     view = '';
-    undo = how === 'take' && box.phase === 'ready';
   });
 }
 export function boxCombine() { return choose('combine'); }
@@ -164,7 +165,7 @@ export async function boxCopy() {
 }
 export function boxAskStop() { go('stop'); }
 export function boxAskDelete() { go('delete'); }
-export function boxStopNow() { showCode = false; view = ''; undo = false; boxStop(); }
+export function boxStopNow() { showCode = false; view = ''; boxStop(); }
 export function boxDeleteNow() {
   return work(async () => {
     try { await boxDelete(); } catch (e) { throw new Error('The online copy was not deleted: the server can not be reached. Try again.'); }
@@ -172,10 +173,11 @@ export function boxDeleteNow() {
     view = '';
   });
 }
-export function boxUndo() { undo = false; copyUndo(); renderBox(); }
-export function boxSeen() { box.warning = ''; renderBox(); }
+export function boxUndo() { box.took = false; copyUndo(); renderBox(); }
 
 export function initBoxUi() {
   box.onChange = renderBox;
+  // The code must not be on the screen again when the panel is opened the next time.
+  deps.dataClosed = () => { if (showCode) { showCode = false; renderBox(); } };
   renderBox();
 }

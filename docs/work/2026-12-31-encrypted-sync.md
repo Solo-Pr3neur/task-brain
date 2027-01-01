@@ -1,7 +1,7 @@
 ---
 type: work
 title: "Encrypted sync: plan"
-updated: 2026-12-31
+updated: 2027-01-01
 expires: 2027-03-31
 ---
 
@@ -93,8 +93,8 @@ and a hash of the newest file it has fully taken in or saved (`markOf`, `compare
   the file contains this device's last save: after a restored backup, or with a dishonest server, replacing would
   lose edits silently. (`ghPull` replaces in that case; box sync must not.)
 - After `old` or `split`: merge, save with a number above the highest one seen, and tell the user.
-- Merging forgets deletions after 90 days. A device that was away longer, and has no unsaved edits, takes the box's
-  plan instead and keeps its own as an undo copy. With unsaved edits it merges, and says that deleted tasks may return.
+- Merging forgets deletions after 90 days. A device that was away longer stops and asks: use the other plan (its own is
+  kept as an undo copy), or combine, which may bring deleted tasks back.
 - **The remembered number never goes down.** It changes only after a confirmed save, or after a received plan is
   merged and stored. After a lost answer, fetch again; finding one's own file as `newer` is harmless.
 - A box that exists but doesn't open is never treated as empty: saving stops. For `cannot-open` and `bad-contents` the
@@ -113,8 +113,10 @@ and a hash of the newest file it has fully taken in or saved (`markOf`, `compare
 - QR code: plain text or a URL fragment, never a URL path or query, which would be sent to the host.
 - `refuseNewer` applies after opening, as for GitHub.
 
-**Review:** Claude Opus, 31 Dec 2026: sound, with fixes, all made here or written as rules above. Neon had no quota
-left; it reviews the module before release.
+**Review:** Claude Opus, 31 Dec 2026: sound, with fixes, all made here or written as rules above. Gemini 4 Neon,
+1 Jan 2027, also over `js/box-sync.js` and the server: no finding in the encryption; four faults in the sync rounds (an
+answer carried out twice after a failed save, an old-copy warning nobody saw, a damaged box without a way out, rounds
+that went on after switching off), all fixed, each with a test.
 
 ## Design: in the app (slice 4)
 `js/box-sync.js` does the syncing, `js/box-ui.js` the part of the data panel. `SERVERS` in `js/box-sync.js`
@@ -135,7 +137,7 @@ To try it on one computer: `cd server && npm run dev`, then `python3 -m http.ser
 2. **Encryption and code,** as a separate module with fixed test values. Neon (Gemini 4) reviews it before
    anything uses it.
 3. **Server,** run locally with tests: two devices writing at once, wrong code, too large, deleted box.
-4. **Connect the app.** Done, on `localhost` only: "Use on another device", recovery code, "Sync now", "Delete my data".
+4. **Connect the app.** Done, on `localhost` and the staging site: "Use on another device", recovery code, "Sync now", "Delete my data".
    GitHub sync keeps working next to it.
 5. **Staging trial** on three devices for a week: [steps](2026-12-31-box-staging.md). `server/deploy.mjs` puts the server online.
 6. **Release,** with a privacy text.
@@ -183,5 +185,3 @@ requests · 503 failure.
 - QR code: after the first version. Drawing and reading one needs code we don't have; ask before adding any.
 - Wrangler 4.175.0 brings `ws` 8.23.1, which has known crash bugs. It only runs on the developer's machine, never
   online. The fixed 8.23.4 is newer than our 14-day waiting time; update it from 1 Jan 2027.
-- Data version: a box can be newer than the app on another device. GitHub sync already refuses to save over newer
-  data (`refuseNewer` in `js/sync.js`); the box needs the same.

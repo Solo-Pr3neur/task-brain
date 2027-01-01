@@ -96,7 +96,9 @@ export function refreshSyncStatus() {
     return;
   }
   const when = formatSyncTime(state.lastSyncAt);
-  setSyncStatus(when ? `Synced · ${when}` : 'Synced · data.json');
+  const notice = deps.boxNotice();
+  if (notice) setSyncStatus(notice);
+  else setSyncStatus(when ? `Synced · ${when}` : 'Synced · data.json');
 }
 
 export function setSyncMsg(text, kind) {
@@ -124,7 +126,7 @@ export function toggleSyncPanel(force) {
   if (!panel) return;
   const open = force === undefined ? panel.style.display === 'none' : !!force;
   panel.style.display = open ? 'block' : 'none';
-  if (open) refreshSyncForm();
+  if (open) refreshSyncForm(); else deps.dataClosed();
 }
 export function b64enc(str) {
   const bytes = new TextEncoder().encode(str);
