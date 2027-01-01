@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Privacy · Day Planner</title>
+  <script>try { const t = localStorage.getItem('tb-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}</script>
+  <link rel="stylesheet" href="styles.css?v=20270101g" />
+</head>
+<body>
+<!-- Every sentence here must stay true for the code: js/box-sync.js, server/worker.js, js/sync.js, js/bug-report.js. -->
+<main class="text-page">
+  <p><a href="./">Back to the planner</a></p>
+  <h1>Privacy</h1>
+  <p class="text-date">1 January 2027</p>
+
+  <p><strong>In short:</strong> your plan stays on your device unless you switch on a way to sync it. There is no account, no advertising and no tracking. If you use encrypted sync, our server keeps a file that we can't read.</p>
+
+  <h2>On your device</h2>
+  <p>Your plan, your settings and, if you use them, your sync code and GitHub token are stored in your browser. Anyone who can use your unlocked device and browser can read them. Clearing the browser's data for this site removes them.</p>
+
+  <h2>Opening the app</h2>
+  <p>As with any website, the companies that deliver the app see your internet address (IP address):</p>
+  <ul>
+    <li><strong>GitHub</strong> delivers the app and keeps visitors' addresses for security. See <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub's privacy statement</a>.</li>
+    <li><strong>SheetJS</strong> delivers the part that reads Excel files. Your browser loads it from <code>cdn.sheetjs.com</code> when you open the app. Files you import are read on your device and are not sent there.</li>
+  </ul>
+  <p>The app sets no cookies and counts no visits.</p>
+
+  <h2>Encrypted sync, if you switch it on</h2>
+  <p>It is offered as "Your plan on other devices" under Your data. Your plan is encrypted on your device before it is sent. The key is made from your code, and neither is ever sent to us.</p>
+  <p><strong>Our server stores</strong> the encrypted file, a random version number and the day it was last used.</p>
+  <p><strong>Our server can also see</strong> roughly how big your plan is, when your devices sync, which requests belong to the same plan, and your IP address. It uses the IP address for a short time to stop abuse. We don't store it, and request logs are switched off.</p>
+  <p><strong>Where:</strong> the server runs at Cloudflare, a company in the USA that works for us. The encrypted file is stored in the EU. Your request may pass through a Cloudflare location outside the EU, and Cloudflare logs an internal number of your file outside the EU for billing and for finding faults. Cloudflare's <a href="https://www.cloudflare.com/cloudflare-customer-dpa/">data processing agreement</a> covers this.</p>
+  <p><strong>How long:</strong> until you choose "Delete the online copy", or until about 12 to 13 months after any of your devices last synced. It is then gone from our server. Cloudflare's backups may hold the encrypted file for up to 30 more days.</p>
+
+  <h3>What encryption can't do</h3>
+  <ul>
+    <li>If you lose all your devices and the code, nobody can bring your plan back, and that includes us.</li>
+    <li>Anyone who has your code can read and change your plan.</li>
+    <li>Encryption protects your plan from the sync server. It can't protect you if someone changes the app itself. The app's <a href="https://github.com/Solo-Pr3neur/task-brain">source code</a> is public, so anyone can check it.</li>
+  </ul>
+
+  <h2>Sync through GitHub, if you use it</h2>
+  <p>Your plan then goes straight from your browser to your own private GitHub repository. It isn't encrypted by the app, so GitHub can technically read it. We don't receive it.</p>
+
+  <h2>Reporting a problem</h2>
+  <p>The app prepares a report with the page you were on, the app version, your browser, your screen size and recent error messages, with codes and addresses taken out. You see the text first, and nothing is sent until you send it. We use emails only to answer you and fix the problem. Reports on GitHub are public.</p>
+
+  <h2>Your rights</h2>
+  <p>Under EU data protection law (GDPR) you can ask what we hold about you, and have it corrected, handed over or deleted. You can also object to how we use it, or ask us to limit that. We process sync data to give you the sync you switched on, and IP addresses to keep the service safe.</p>
+  <p>Without your code we can't tell which encrypted file is yours. Please don't send us the code: you can delete the file yourself in the app, and "Save a copy" gives you your whole plan. You can also complain to the data protection authority of your country.</p>
+
+  <h2>Who is responsible</h2>
+  <p>Dimitar Anastasov, <a href="mailto:shijin@anastasov.eu">shijin@anastasov.eu</a>. If this page changes in a way that matters, the date at the top changes too.</p>
+</main>
+</body>
+</html>
