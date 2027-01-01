@@ -51,8 +51,8 @@ Second run, with `--check`: all three rounds ok, the storage answered at once: *
 **How:** merge the PR "Encrypted sync: staging server" into `staging` on GitHub. After a few minutes open
 `https://task-brain-pi.vercel.app`, log in to Vercel if asked, and choose **Your data** at the bottom of the page.
 Expected: the first heading is **Your plan on other devices**. If not, reload once.
-**State, 1 Jan 2027:** merged (#68), but the address still serves the version before it, so the heading is missing. Vercel's
-check stays "queued" on every new commit; the cause is in the Vercel dashboard. Step 3 waits for this.
+**State, 1 Jan 2027:** done; the address serves `staging` with #70 and #71. It was deployed by hand: Vercel has made no
+deployment from a push since 9 Dec 2026, so until that is repaired every change on `staging` needs a manual deployment.
 To undo: revert the PR on GitHub.
 
 ### 3. Use it for a week on three devices                                    [operator]
