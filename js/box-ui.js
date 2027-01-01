@@ -22,7 +22,7 @@ const row = (...buttons) => `<div class="sync-actions">${buttons.join('')}</div>
 const tasks = n => `${n} ${n === 1 ? 'task' : 'tasks'}`;
 const hasPlan = () => state.tasks.length + (state.notes || []).length > 0;
 
-const PRIVACY = p('Your plan is encrypted on this device before it is sent, so we can\'t read it. The server sees its size, when it changes, and your internet address.');
+const PRIVACY = p('Your plan is encrypted on this device before it is sent, so we can\'t read it. The server sees its size, when it changes, and your internet address. <a href="privacy.html">More about privacy</a>');
 
 function offHtml() {
   if (view === 'enter') {

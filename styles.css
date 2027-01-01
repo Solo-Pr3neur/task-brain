@@ -1647,6 +1647,17 @@ body.dashboard-active .sync-panel { flex: 0 0 auto; max-height: 60vh; max-height
 .sync-msg.err { color: var(--accent); }
 .sync-msg.ok { color: #1D9E75; }
 
+/* ----- Text page (privacy.html) ----- */
+.sync-hint a, .text-page a { color: inherit; text-decoration: underline; }
+.text-page { max-width: 68ch; margin: 0 auto; padding: 12px 0 48px; font-size: 16px; line-height: 1.6; overflow-wrap: break-word; }
+.text-page h1 { font-size: 26px; line-height: 1.25; margin-top: 20px; }
+.text-page h2 { font-size: 19px; line-height: 1.3; margin: 32px 0 8px; }
+.text-page h3 { font-size: 16px; margin: 20px 0 8px; }
+.text-page p, .text-page ul { margin-bottom: 12px; }
+.text-page ul { padding-left: 22px; }
+.text-page li { margin-bottom: 6px; }
+.text-page .text-date { color: var(--txt2); font-size: 14px; }
+
 /* ----- Footer: sync status at the end of the page ----- */
 .app-footer { padding: 14px 0 6px; text-align: center; flex-shrink: 0; }
 body.dashboard-active .app-footer { padding: 6px 0 0; }
