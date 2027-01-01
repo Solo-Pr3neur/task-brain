@@ -90,5 +90,6 @@ To undo: **Stop syncing here** on each device; the plan stays on it.
 | Fix what the week shows | agent | step 3 |
 | Neon's review of the encryption | done, 1 Jan 2027: encryption sound, faults in the sync rounds fixed | |
 | Privacy text (`privacy.html`) | written; your OK is merging its PR | |
-| Server for the published site | operator, steps from the agent | the three above |
+| Test with 10 users (Linear SOL-55) | owner | step 3 |
+| Server for the published site (Linear SOL-56) | operator, steps from the agent | SOL-55 |
 | Move your own data to a box, or stay on GitHub (the desktop assistant reads it there) | decision | the week |
