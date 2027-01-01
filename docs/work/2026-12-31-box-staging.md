@@ -1,7 +1,7 @@
 ---
 type: work
 title: "Encrypted sync: staging server and test week"
-updated: 2026-12-31
+updated: 2027-01-01
 expires: 2027-01-31
 ---
 
@@ -40,6 +40,7 @@ login and the same way of going online worked in the trial of 31 Dec. Not tested
 
 First run, 31 Dec 2026: online, but the first call to the storage failed (503) and the later ones reached it. The script now
 waits for the storage, says how often it was refused, and tries three boxes instead of one.
+Second run, with `--check`: all three rounds ok, the storage answered at once: **READY**.
 
 **Report back:** paste only the RESULT block.
 
@@ -50,6 +51,8 @@ waits for the storage, says how often it was refused, and tries three boxes inst
 **How:** merge the PR "Encrypted sync: staging server" into `staging` on GitHub. After a few minutes open
 `https://task-brain-pi.vercel.app`, log in to Vercel if asked, and choose **Your data** at the bottom of the page.
 Expected: the first heading is **Your plan on other devices**. If not, reload once.
+**State, 1 Jan 2027:** merged (#68), but the address still serves the version before it, so the heading is missing. Vercel's
+check stays "queued" on every new commit; the cause is in the Vercel dashboard. Step 3 waits for this.
 To undo: revert the PR on GitHub.
 
 ### 3. Use it for a week on three devices                                    [operator]
