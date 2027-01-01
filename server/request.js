@@ -10,9 +10,10 @@ export async function boxIdFromToken(token) {
 /** One home connection owns a whole IPv6 /64, so those count as one address. */
 export function addressKey(ip) {
   if (!ip || !ip.includes(':')) return ip || 'unknown';
-  const start = ip.split('::')[0].split(':').filter(Boolean).slice(0, 4);
-  while (start.length < 4) start.push('0');
-  return start.map(p => p.toLowerCase().replace(/^0+(?=.)/, '')).join(':');
+  const [head, tail] = ip.split('::').map(p => p.split(':').filter(Boolean));
+  // '::' stands for as many zeros as are missing from eight groups.
+  const groups = tail ? [...head, ...Array(Math.max(0, 8 - head.length - tail.length)).fill('0'), ...tail] : head;
+  return groups.slice(0, 4).map(p => p.toLowerCase().replace(/^0+(?=.)/, '')).join(':');
 }
 
 /** The body, or null as soon as it is over the limit; Content-Length alone can't be trusted. */

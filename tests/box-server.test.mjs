@@ -118,6 +118,8 @@ test('an IPv6 home network counts as one address', () => {
   assert.equal(addressKey('2001:db8:1:2:aaaa::1'), addressKey('2001:0DB8:1:2::9'));
   assert.notEqual(addressKey('2001:db8:1:2::1'), addressKey('2001:db8:1:3::1'));
   assert.equal(addressKey('2001:db8::1'), '2001:db8:0:0');
+  assert.equal(addressKey('2001::1:0:0:0:1'), '2001:0:0:1');
+  assert.equal(addressKey('::1'), '0:0:0:0');
   assert.equal(addressKey('192.0.2.1'), '192.0.2.1');
   assert.equal(addressKey(null), 'unknown');
 });

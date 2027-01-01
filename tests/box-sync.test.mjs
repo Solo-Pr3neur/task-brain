@@ -319,3 +319,115 @@ test('a plan saved by an older version is upgraded before it is merged', async (
   assert.equal(S.box.phase, 'ready');
   assert.deepEqual(state.yearRhythm.dayBlocks.map(b => b.name), ['Deep work', 'Training']);
 });
+
+test('"use the other plan" is done once, also when the save after it fails (Neon finding 1)', async () => {
+  on('phone'); add('a');
+  await S.boxStart();
+  const code = S.boxCode();
+  on('laptop'); add('mine');
+  const found = await S.boxFind(code);
+  // Something to send right after taking: an edit that falls into the round.
+  let puts = 0;
+  hook = init => {
+    if (init.method !== 'PUT') return undefined;
+    puts++;
+    throw new TypeError('Failed to fetch');
+  };
+  store.set('tb-box-mark', JSON.stringify({ rev: 9, print: 'x', at: new Date().toISOString() }));
+  S.boxStop();
+  store.set('tb-box-code', found.code);
+  store.set('tb-box-mark', JSON.stringify({ rev: 9, print: 'x', at: new Date().toISOString() }));
+  S.box.phase = 'ready';
+  await S.boxSync('take');
+  assert.equal(puts, 1);
+  assert.equal(S.box.phase, 'waiting');
+  assert.deepEqual(names(), ['a']);
+  assert.equal(S.box.took, true, 'undo is offered although the save failed');
+  add('later');
+  hook = null;
+  await S.boxSync();
+  assert.deepEqual(names(), ['a', 'later']);
+  assert.deepEqual(JSON.parse(store.get('tb-before-load')).tasks.map(t => t.name), ['mine']);
+  // The answer is used up: the next round is an ordinary one.
+  add('more'); await S.boxSync();
+  assert.deepEqual(names(), ['a', 'later', 'more']);
+});
+
+test('the warning about an old copy shows in the footer and survives a reload (Neon finding 2)', async () => {
+  on('phone'); add('a');
+  await S.boxStart();
+  const [box] = net.objects.values();
+  const old = structuredClone(box.data.get('box'));
+  add('b'); await S.boxSync();
+  box.data.set('box', old);
+  await S.boxSync();
+  assert.equal(S.box.phase, 'ready');
+  assert.match(S.boxStatus(), /see Your data/);
+  S.box.warning = ''; // a reload forgets what was only in memory
+  S.boxLoadWarning();
+  assert.match(S.box.warning, /older copy/);
+  S.boxSeen();
+  S.boxLoadWarning();
+  assert.equal(S.box.warning, '');
+  assert.equal(S.boxStatus(), 'Synced');
+});
+
+test('a box whose first bytes are damaged can be replaced too (Neon finding 3)', async () => {
+  on('phone'); add('a');
+  await S.boxStart();
+  const [box] = net.objects.values();
+  box.data.set('box', { version: 'x', bytes: new Uint8Array(5000) });
+  await S.boxSync();
+  assert.equal(S.box.phase, 'damaged');
+  await S.boxSync('replace');
+  assert.equal(S.box.phase, 'ready');
+  const k = await keysFromCode(S.boxCode());
+  assert.deepEqual((await openPlan(k.key, box.data.get('box').bytes)).plan.tasks.map(t => t.name), ['a']);
+});
+
+test('switched off while a file is being opened: sync stays off (Neon finding 4)', async () => {
+  on('phone'); add('a');
+  await S.boxStart();
+  const [box] = net.objects.values();
+  const bytes = box.data.get('box').bytes.slice();
+  bytes[3] = 9; // a newer format
+  box.data.set('box', { version: 'x', bytes });
+  hook = async init => {
+    if (init.method !== 'GET') return undefined;
+    const res = new Response(bytes, { headers: { 'Box-Version': 'x' } });
+    const read = res.arrayBuffer.bind(res);
+    res.arrayBuffer = async () => { const r = await read(); S.boxStop(); return r; };
+    return res;
+  };
+  await S.boxSync();
+  assert.equal(S.box.phase, 'off');
+});
+
+test('deleting: no new round starts while the deletion is on its way (Neon finding 4)', async () => {
+  on('phone'); add('a');
+  await S.boxStart();
+  let release;
+  let edited = false;
+  hook = async init => {
+    if (init.method === 'GET' && !edited) { edited = true; await new Promise(r => { release = r; }); }
+    return undefined;
+  };
+  const running = S.boxSync();
+  while (!release) await new Promise(r => setTimeout(r, 1));
+  add('b');
+  S.boxSync(); // asks for one more round after this one
+  const real = globalThis.setTimeout;
+  const waiting = new Set();
+  const clear = globalThis.clearTimeout;
+  globalThis.setTimeout = (fn, ms) => { const t = real(fn, ms); if (ms === 3000) waiting.add(t); return t; };
+  globalThis.clearTimeout = t => { waiting.delete(t); clear(t); };
+  let during = -1;
+  hook = init => { if (init.method === 'DELETE') during = waiting.size; return undefined; };
+  try {
+    const gone = S.boxDelete();
+    release();
+    await running; await gone;
+  } finally { globalThis.setTimeout = real; globalThis.clearTimeout = clear; }
+  assert.equal(during, 0);
+  assert.equal(S.box.phase, 'off');
+});

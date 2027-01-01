@@ -59,12 +59,16 @@ To undo: revert the PR on GitHub.
 **Why it matters:** real phones, Safari and bad connections are what the tests here can't show.
 **Depends on:** 2 · **Effort:** ~10 min to start, then normal use · **Deadline:** one week after the start
 **If not done:** no release · **Outcome:** a short list of what went wrong, or nothing
-**How:** made-up tasks or your staging data; not your real plan until Neon has reviewed the encryption.
+**How:** made-up tasks or your staging data; not your real plan before the release.
 - **Phone and tablet:** choose **Disconnect** under "Sync through GitHub". Otherwise GitHub would carry the changes too and
   hide a fault. **Computer:** leave GitHub connected; that tests both together.
 - **Computer:** Your data → **Start on this device** → **Copy code**. Save the code in your password manager.
 - **Phone and tablet:** Your data → **I have a code** → type or paste it. If asked, choose **Combine**.
 - Expected: all three show the same tasks, and "Synced" with the time.
+
+**Already tried by an agent,** 1 Jan 2027, with three Chromium windows (computer, phone and tablet size) against a local
+server: the whole table below works. Left for real devices: Safari on iPhone and iPad, what a phone does to an app in the
+background, real mobile networks, pasting from a password manager.
 
 Try each of these once during the week:
 
@@ -84,7 +88,7 @@ To undo: **Stop syncing here** on each device; the plan stays on it.
 | Task | Who | Waits for |
 |---|---|---|
 | Fix what the week shows | agent | step 3 |
-| Neon's review of the encryption | agent | Copilot quota |
-| Privacy text | agent, then your OK | nothing |
+| Neon's review of the encryption | done, 1 Jan 2027: encryption sound, faults in the sync rounds fixed | |
+| Privacy text (`privacy.html`) | written; your OK is merging its PR | |
 | Server for the published site | operator, steps from the agent | the three above |
 | Move your own data to a box, or stay on GitHub (the desktop assistant reads it there) | decision | the week |
